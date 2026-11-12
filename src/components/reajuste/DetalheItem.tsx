@@ -18,8 +18,10 @@ function diasDesde(iso: string, hoje: string): number {
 }
 
 /** Painel lateral (no celular, tela cheia) com tudo do item: identificação, preços vigentes, último reajuste, histórico e ações. */
-export function DetalheItem({ item, hoje, cambio, aoFechar, aoReajustar, aoIpi }: {
+export function DetalheItem({ item, hoje, cambio, aoFechar, aoReajustar, aoIpi, somenteLeitura = false }: {
   item: ItemLista | null; hoje: string; cambio: Cambio | null; aoFechar: () => void; aoReajustar: (item: ItemLista) => void;
+  /** Consulta (Produtos): sem ações de reajuste e sem histórico administrativo. */
+  somenteLeitura?: boolean;
   /** Só para navalhas; edição manual do IPI. */
   aoIpi?: (item: ItemLista) => void;
 }) {
@@ -59,13 +61,13 @@ export function DetalheItem({ item, hoje, cambio, aoFechar, aoReajustar, aoIpi }
             </p>
           )}
 
-          <div className="flex flex-wrap gap-2">
+          {!somenteLeitura && <div className="flex flex-wrap gap-2">
             <button type="button" disabled={!item.ativo} onClick={() => aoReajustar(item)} title={item.ativo ? undefined : "Item inativo: ative antes de reajustar"}
               className="h-10 rounded-lg bg-[#2C4F79] px-4 text-sm font-semibold text-white disabled:opacity-40">Reajustar este item</button>
             {aoIpi && item.navalha && <button type="button" onClick={() => aoIpi(item)} className="h-10 rounded-lg border border-border px-4 text-sm font-medium text-foreground hover:bg-muted">Alterar IPI</button>}
-          </div>
+          </div>}
 
-          <div className="border-t border-border pt-4"><HistoricoPreco key={item.id} itemId={item.id} tipo={item.tipo} precos={item.precos} /></div>
+          {!somenteLeitura && <div className="border-t border-border pt-4"><HistoricoPreco key={item.id} itemId={item.id} tipo={item.tipo} precos={item.precos} /></div>}
         </div>
       )}
     </PainelLateral>

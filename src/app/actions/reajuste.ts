@@ -101,3 +101,28 @@ export async function definirIpiReajuste(pedido: PedidoIpi): Promise<RespostaIpi
     return { ok: false, tipo: "banco", erro: "Não foi possível gravar o IPI. Nada foi alterado. Tente novamente." };
   }
 }
+
+/** Consulta de kits para a tela de Produtos: qualquer usuário logado (somente leitura, as regras de acesso do banco valem). */
+export async function listarKitsConsulta(pedido: PedidoKits): Promise<RespostaKits> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const supabase = createClient() as any;
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { ok: false, erro: "Faça login para consultar." };
+  try {
+    return await listarKits(supabase, { busca: String(pedido.busca ?? "").slice(0, 80), situacao: "todas", pagina: Number(pedido.pagina) || 1 });
+  } catch {
+    return { ok: false, erro: "Não foi possível carregar os kits. Tente novamente." };
+  }
+}
+
+export async function listarPeneirasConsulta(pedido: { busca: string; situacao: string; pagina: number }): Promise<RespostaPeneiras> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const supabase = createClient() as any;
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { ok: false, erro: "Faça login para consultar." };
+  try {
+    return await listarPeneiras(supabase, { busca: String(pedido.busca ?? "").slice(0, 80), situacao: "todas", pagina: Number(pedido.pagina) || 1 });
+  } catch {
+    return { ok: false, erro: "Não foi possível carregar as peneiras. Tente novamente." };
+  }
+}

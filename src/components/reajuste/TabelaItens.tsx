@@ -16,6 +16,8 @@ interface Props {
   aoDetalhar: (item: ItemLista) => void;
   /** Altura limitada com cabeçalho fixo (tabela principal). Em grupos curtos fica solta. */
   cabecalhoFixo?: boolean;
+  /** Consulta (Produtos): sem caixas de seleção e sem situação de reajuste. */
+  somenteLeitura?: boolean;
 }
 
 const semAcento = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -45,11 +47,13 @@ export function TabelaItens(p: Props) {
       <table className="w-full min-w-[720px] text-sm" aria-label={maquinas ? "Preços das máquinas" : "Preços das peças"}>
         <thead className="sticky top-0 z-10 text-left">
           <tr>
-            <th scope="col" className={`${cabecalho} w-10 pl-4`}>
-              <input type="checkbox" className="h-4 w-4 accent-[#2C4F79]" checked={todosMarcados} ref={(el) => { if (el) el.indeterminate = algum && !todosMarcados; }}
-                onChange={(e) => p.aoAlternarPagina(selecionaveis.map((i) => i.id), e.target.checked)} aria-label="Selecionar todos os itens exibidos nesta página" />
-            </th>
-            <th scope="col" className={cabecalho}>{maquinas ? "Modelo" : "Descrição"}</th>
+            {!p.somenteLeitura && (
+              <th scope="col" className={`${cabecalho} w-10 pl-4`}>
+                <input type="checkbox" className="h-4 w-4 accent-[#2C4F79]" checked={todosMarcados} ref={(el) => { if (el) el.indeterminate = algum && !todosMarcados; }}
+                  onChange={(e) => p.aoAlternarPagina(selecionaveis.map((i) => i.id), e.target.checked)} aria-label="Selecionar todos os itens exibidos nesta página" />
+              </th>
+            )}
+            <th scope="col" className={`${cabecalho} ${p.somenteLeitura ? "pl-4" : ""}`}>{maquinas ? "Modelo" : "Descrição"}</th>
             {maquinas ? (
               <>
                 <th scope="col" className={`${cabecalho} text-right`}>Máquina</th>
@@ -62,7 +66,7 @@ export function TabelaItens(p: Props) {
                 <th scope="col" className={`${cabecalho} text-right`}>IPI</th>
               </>
             )}
-            <th scope="col" className={cabecalho}>Situação</th>
+            {!p.somenteLeitura && <th scope="col" className={cabecalho}>Situação</th>}
             <th scope="col" className={`${cabecalho} w-10`}><span className="sr-only">Detalhes</span></th>
           </tr>
         </thead>
@@ -73,10 +77,12 @@ export function TabelaItens(p: Props) {
             const complemento = [t.codigo, i.atributos, p.mostrarEscopo ? i.escopo_nome : null, !i.ativo ? "inativo" : null].filter(Boolean).join(" · ");
             return (
               <tr key={i.id} className={`border-t border-border/70 ${marcado ? "bg-[#edf3fa] dark:bg-[#2a3c52]" : "hover:bg-muted/40"} ${!i.ativo ? "opacity-60" : ""}`}>
-                <td className="py-3.5 pl-4 pr-1">
-                  <input type="checkbox" className="h-4 w-4 accent-[#2C4F79]" checked={marcado} disabled={!i.ativo} onChange={(e) => p.aoAlternar(i.id, e.target.checked)} aria-label={`Selecionar ${t.principal}`} />
-                </td>
-                <td className="max-w-[26rem] px-3 py-3.5">
+                {!p.somenteLeitura && (
+                  <td className="py-3.5 pl-4 pr-1">
+                    <input type="checkbox" className="h-4 w-4 accent-[#2C4F79]" checked={marcado} disabled={!i.ativo} onChange={(e) => p.aoAlternar(i.id, e.target.checked)} aria-label={`Selecionar ${t.principal}`} />
+                  </td>
+                )}
+                <td className={`max-w-[26rem] px-3 py-3.5 ${p.somenteLeitura ? "pl-4" : ""}`}>
                   <button type="button" onClick={() => p.aoDetalhar(i)} className="block max-w-full text-left">
                     <span className="block truncate font-medium text-foreground hover:underline" title={t.principal}>{t.principal}</span>
                   </button>
@@ -94,7 +100,7 @@ export function TabelaItens(p: Props) {
                     <td className="px-3 py-3.5 text-right tabular-nums text-muted-foreground">{i.ipi_pct === null ? "—" : fmtPct(i.ipi_pct, false)}</td>
                   </>
                 )}
-                <td className="px-3 py-3.5"><SituacaoTexto situacao={i.situacao} pendentes={i.pendentes} /></td>
+                {!p.somenteLeitura && <td className="px-3 py-3.5"><SituacaoTexto situacao={i.situacao} pendentes={i.pendentes} /></td>}
                 <td className="py-3.5 pr-3">
                   <button type="button" onClick={() => p.aoDetalhar(i)} aria-label={`Ver detalhes de ${t.principal}`} title="Detalhes e histórico"
                     className="flex h-8 w-8 items-center justify-center rounded-md text-[#2C4F79] hover:bg-muted dark:text-[#85acd9]"><ChevronRight className="h-4 w-4" aria-hidden="true" /></button>

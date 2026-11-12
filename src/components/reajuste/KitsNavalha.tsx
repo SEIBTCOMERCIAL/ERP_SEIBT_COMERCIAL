@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ChevronDown, ChevronRight, Loader2 } from "lucide-react";
-import { listarKitsReajuste } from "@/app/actions/reajuste";
+import { listarKitsConsulta, listarKitsReajuste } from "@/app/actions/reajuste";
 import { PROBLEMA_ROTULO, grupoEntra, planoDeSelecao, type AlcanceKit } from "@/lib/reajuste/kits";
 import type { FiltroSituacao, ItemLista, KitLista, RespostaKits } from "@/lib/reajuste/tipos";
 import { BarraSelecao } from "./BarraSelecao";
@@ -35,9 +35,12 @@ function Aliquota({ kit }: { kit: KitLista }) {
 }
 
 /** Navalhas por kit: tabela ampla; detalhes, histórico e ações individuais ficam no painel lateral. */
-export function KitsNavalha({ busca, situacao, hoje, cambio, aoResumo }: {
+export function KitsNavalha({ busca, situacao, hoje, cambio, aoResumo, somenteLeitura = false }: {
   busca: string; situacao: FiltroSituacao; hoje: string; cambio: Cambio | null; aoResumo: (r: ResumoVisao) => void;
+  /** Consulta (Produtos): sem seleção, situação de reajuste nem ações. */
+  somenteLeitura?: boolean;
 }) {
+  const listar = somenteLeitura ? listarKitsConsulta : listarKitsReajuste;
   const router = useRouter();
   const [pagina, setPagina] = useState(1);
   const [dados, setDados] = useState<Extract<RespostaKits, { ok: true }> | null>(null);
@@ -61,11 +64,11 @@ export function KitsNavalha({ busca, situacao, hoje, cambio, aoResumo }: {
   useEffect(() => {
     let cancelado = false;
     setCarregando(true);
-    listarKitsReajuste({ busca, situacao, pagina })
+    listar({ busca, situacao, pagina })
       .then((r) => { if (cancelado) return; setCarregando(false); if (r.ok) { setDados(r); setErro(null); } else setErro(r.erro); })
       .catch(() => { if (!cancelado) { setCarregando(false); setErro("Não foi possível carregar os kits. Tente novamente."); } });
     return () => { cancelado = true; };
-  }, [busca, situacao, pagina, versao]);
+  }, [busca, situacao, pagina, versao, listar]);
 
   useEffect(() => {
     if (!dados) return;
@@ -97,7 +100,7 @@ export function KitsNavalha({ busca, situacao, hoje, cambio, aoResumo }: {
     const novo = new Map(selecao);
     try {
       for (let p = 1; p <= totalPaginas; p++) {
-        const r = p === pagina ? dados : await listarKitsReajuste({ busca, situacao, pagina: p });
+        const r = p === pagina ? dados : await listar({ busca, situacao, pagina: p });
         if (!r.ok) { setAviso(r.erro); return; }
         r.kits.filter((k) => k.ativo).forEach((k) => novo.set(k.id, k));
       }
@@ -154,13 +157,13 @@ export function KitsNavalha({ busca, situacao, hoje, cambio, aoResumo }: {
           <table className="w-full min-w-[820px] text-sm" aria-label="Kits de navalhas">
             <thead className="sticky top-0 z-10 text-left">
               <tr>
-                <th scope="col" className={`${cab} w-10 pl-4`}>{cabecalhoCheck}</th>
-                <th scope="col" className={cab}>Modelo / kit</th>
+                {!somenteLeitura && <th scope="col" className={`${cab} w-10 pl-4`}>{cabecalhoCheck}</th>}
+                <th scope="col" className={`${cab} ${somenteLeitura ? "pl-4" : ""}`}>Modelo / kit</th>
                 <th scope="col" className={`${cab} text-right`}>Fixas</th>
                 <th scope="col" className={`${cab} text-right`}>Rotoras</th>
                 <th scope="col" className={`${cab} text-right`}>IPI</th>
                 <th scope="col" className={`${cab} text-right`}>Total com IPI</th>
-                <th scope="col" className={cab}>Situação</th>
+                {!somenteLeitura && <th scope="col" className={cab}>Situação</th>}
                 <th scope="col" className={`${cab} w-10`}><span className="sr-only">Detalhes</span></th>
               </tr>
             </thead>
@@ -170,8 +173,8 @@ export function KitsNavalha({ busca, situacao, hoje, cambio, aoResumo }: {
                 const complemento = [k.variante, k.calculo.temOutro ? "tipo de componente indefinido" : null, !k.ativo ? "inativo" : null].filter(Boolean).join(" · ");
                 return (
                   <tr key={k.id} className={`border-t border-border/70 ${marcado ? "bg-[#edf3fa] dark:bg-[#2a3c52]" : "hover:bg-muted/40"} ${!k.ativo ? "opacity-60" : ""}`}>
-                    <td className="py-3.5 pl-4 pr-1"><input type="checkbox" className="h-4 w-4 accent-[#2C4F79]" checked={marcado} disabled={!k.ativo} onChange={(e) => alternar(k, e.target.checked)} aria-label={`Selecionar kit ${rotuloDoKit(k)}`} /></td>
-                    <td className="max-w-[22rem] px-3 py-3.5">
+                    {!somenteLeitura && <td className="py-3.5 pl-4 pr-1"><input type="checkbox" className="h-4 w-4 accent-[#2C4F79]" checked={marcado} disabled={!k.ativo} onChange={(e) => alternar(k, e.target.checked)} aria-label={`Selecionar kit ${rotuloDoKit(k)}`} /></td>}
+                    <td className={`max-w-[22rem] px-3 py-3.5 ${somenteLeitura ? "pl-4" : ""}`}>
                       <button type="button" onClick={() => setKitAberto(k)} className="block max-w-full text-left"><span className="block truncate font-medium text-foreground hover:underline">{k.modelo}</span></button>
                       {complemento && <span className="mt-0.5 block truncate text-xs text-muted-foreground">{complemento}</span>}
                     </td>
@@ -183,7 +186,7 @@ export function KitsNavalha({ busca, situacao, hoje, cambio, aoResumo }: {
                         ? <span className="font-semibold tabular-nums text-foreground">{fmtBRL(k.calculo.total)}</span>
                         : <span className="text-xs font-medium text-amber-700 dark:text-amber-300" title="Falta preço ou quantidade: o total não é exibido para não passar um valor parcial como completo">{PROBLEMA_ROTULO[k.calculo.problemas[0] ?? "sem_componentes"]}</span>}
                     </td>
-                    <td className="px-3 py-3.5"><SituacaoTexto situacao={k.situacao} rotulo={k.situacao === "sem_preco" ? "Preço incompleto" : undefined} /></td>
+                    {!somenteLeitura && <td className="px-3 py-3.5"><SituacaoTexto situacao={k.situacao} rotulo={k.situacao === "sem_preco" ? "Preço incompleto" : undefined} /></td>}
                     <td className="py-3.5 pr-3"><button type="button" onClick={() => setKitAberto(k)} aria-label={`Ver detalhes do kit ${rotuloDoKit(k)}`} title="Composição, histórico e ações" className="flex h-8 w-8 items-center justify-center rounded-md text-[#2C4F79] hover:bg-muted dark:text-[#85acd9]"><ChevronRight className="h-4 w-4" aria-hidden="true" /></button></td>
                   </tr>
                 );
@@ -228,7 +231,7 @@ export function KitsNavalha({ busca, situacao, hoje, cambio, aoResumo }: {
             <div className="flex flex-col gap-3 border-t border-border p-3">
               <p className="text-xs text-muted-foreground">Navalhas que não fazem parte de nenhum kit. Seguem disponíveis para consulta e reajuste individual; nenhuma composição é presumida.</p>
               {dados.semKit.length > 0 ? (
-                <TabelaItens itens={dados.semKit} modo="pecas" selecao={selSemKit} mostrarEscopo={false} cabecalhoFixo
+                <TabelaItens itens={dados.semKit} modo="pecas" selecao={selSemKit} mostrarEscopo={false} cabecalhoFixo somenteLeitura={somenteLeitura}
                   aoAlternar={(id, on) => setSelSemKit((s) => { const n = new Set(s); if (on) n.add(id); else n.delete(id); return n; })}
                   aoAlternarPagina={(ids, on) => setSelSemKit((s) => { const n = new Set(s); ids.forEach((id) => (on ? n.add(id) : n.delete(id))); return n; })}
                   aoDetalhar={setItemAberto} />
@@ -252,8 +255,8 @@ export function KitsNavalha({ busca, situacao, hoje, cambio, aoResumo }: {
         </div>
       )}
 
-      <DetalheKit kit={kitAberto} aoFechar={() => setKitAberto(null)} aoReajustarKit={(k, a) => reajustarKits([k], a)} aoIpiKit={(k) => ipiKits([k])} aoReajustarPeca={reajustarPeca} aoIpiPeca={ipiPeca} />
-      <DetalheItem item={itemAberto} hoje={hoje} cambio={cambio} aoFechar={() => setItemAberto(null)} aoReajustar={reajustarPeca} aoIpi={(i) => ipiPeca(i, i.codigo)} />
+      <DetalheKit somenteLeitura={somenteLeitura} kit={kitAberto} aoFechar={() => setKitAberto(null)} aoReajustarKit={(k, a) => reajustarKits([k], a)} aoIpiKit={(k) => ipiKits([k])} aoReajustarPeca={reajustarPeca} aoIpiPeca={ipiPeca} />
+      <DetalheItem somenteLeitura={somenteLeitura} item={itemAberto} hoje={hoje} cambio={cambio} aoFechar={() => setItemAberto(null)} aoReajustar={reajustarPeca} aoIpi={(i) => ipiPeca(i, i.codigo)} />
       {janela && <JanelaReajuste key={JSON.stringify(janela.escopo)} alvo={janela} aoFechar={() => setJanela(null)} aoConcluir={concluir} />}
       {janelaIpi && <JanelaIpi key={janelaIpi.opcoes.map((o) => o.id + o.produtoIds.length).join("|") + janelaIpi.titulo} titulo={janelaIpi.titulo} opcoes={janelaIpi.opcoes} ipiAtual={janelaIpi.ipiAtual} avisos={janelaIpi.avisos} aoFechar={() => setJanelaIpi(null)} aoConcluir={concluir} />}
     </section>

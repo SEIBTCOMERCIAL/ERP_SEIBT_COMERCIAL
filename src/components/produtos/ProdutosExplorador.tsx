@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Camera, Download, ListChecks, Loader2, MoreVertical, Plus, Search, Settings2, Trash2 } from "lucide-react";
@@ -14,6 +14,12 @@ import { montarQuery, type FiltrosProdutos } from "@/lib/produtos/regras";
 import type { Navegacao, ProdutoLista, RespostaListaProdutos } from "@/lib/produtos/tipos";
 import { Aviso, botaoPrimario, botaoSecundario, Campo, campoCls, Modal } from "./base";
 import { SeletorEscopo } from "@/components/reajuste/SeletorEscopo";
+import { KitsNavalha, type ResumoVisao } from "@/components/reajuste/KitsNavalha";
+import { PeneirasPorModelo } from "@/components/reajuste/PeneirasPorModelo";
+import { tipoDaCategoria } from "@/lib/reajuste/kits";
+import { hojeSaoPaulo } from "@/lib/reajuste/regras";
+
+const hoje = hojeSaoPaulo();
 import { MenuFiltros } from "./MenuFiltros";
 import { FormEquipamento } from "./FormEquipamento";
 import { FotoLinhaModal } from "./FotoLinhaModal";
@@ -51,6 +57,11 @@ export function ProdutosExplorador({ filtros, nav, resposta, admin, camposFicha,
   const linha = maquinas && filtros.escopo ? nav.linhas.find((l) => l.id === filtros.escopo) ?? null : null;
   const categoria = !maquinas && filtros.escopo ? nav.categorias.find((c) => c.id === filtros.escopo) ?? null : null;
   const grupoAtual = linha ?? categoria;
+  // Navalhas (por kit) e peneiras (por modelo): mesma organização do Reajuste, em modo consulta.
+  const visaoEspecial = categoria ? tipoDaCategoria(categoria.nome) : null;
+  const [contagemEspecial, setContagemEspecial] = useState("");
+  const aoResumoEspecial = useCallback((r: ResumoVisao) => setContagemEspecial(r.contagem), []);
+  const primeiraCategoria = nav.categorias.find((c) => c.contagem.total > 0)?.id ?? null;
 
   const ir = (parcial: Partial<FiltrosProdutos>, voltarPagina1 = true) => {
     const prox = { ...filtros, ...parcial, ...(voltarPagina1 && !("pagina" in parcial) ? { pagina: 1 } : {}) };
@@ -145,7 +156,7 @@ export function ProdutosExplorador({ filtros, nav, resposta, admin, camposFicha,
         <div role="tablist" aria-label="Tipo de produto" className="inline-flex gap-0.5 rounded-lg border border-border bg-card p-1">
           {(["maquinas", "pecas"] as const).map((a) => (
             <button key={a} type="button" role="tab" aria-selected={filtros.aba === a}
-              onClick={() => iniciarNavegacao(() => router.push(`${pathname}${montarQuery({ aba: a, visao: filtros.visao })}`, { scroll: false }))}
+              onClick={() => iniciarNavegacao(() => router.push(`${pathname}${montarQuery({ aba: a, visao: filtros.visao, escopo: a === "pecas" ? primeiraCategoria : null })}`, { scroll: false }))}
               className={`h-9 rounded-md px-4 text-sm font-medium ${filtros.aba === a ? "bg-[#2C4F79] text-white" : "text-muted-foreground hover:text-foreground"}`}>{a === "maquinas" ? "Máquinas" : "Peças"}</button>
           ))}
         </div>
@@ -164,7 +175,7 @@ export function ProdutosExplorador({ filtros, nav, resposta, admin, camposFicha,
           <SeletorEscopo rotulo={maquinas ? "Linha" : "Categoria"} todos={maquinas ? "Todas as linhas" : "Todas as categorias"} escopos={escopos} selecionado={filtros.escopo}
             aoSelecionar={(id) => ir({ escopo: id, pendencia: "" })} />
         </div>
-        <MenuFiltros filtros={filtros} maquinas={maquinas} pendenciasDisponiveis={resposta.ok && resposta.pendenciasDisponiveis} contagem={contagem} aoMudar={(p) => ir(p)} />
+        {!visaoEspecial && <MenuFiltros filtros={filtros} maquinas={maquinas} pendenciasDisponiveis={resposta.ok && resposta.pendenciasDisponiveis} contagem={contagem} aoMudar={(p) => ir(p)} />}
         {admin && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -188,15 +199,18 @@ export function ProdutosExplorador({ filtros, nav, resposta, admin, camposFicha,
         <strong className="mr-auto text-base font-semibold text-foreground">{grupoAtual?.nome ?? (maquinas ? "Todas as linhas" : "Todas as categorias")}</strong>
         <span className="flex items-center gap-1.5" aria-live="polite">
           {(navegando || pendente) && <Loader2 className="h-3 w-3 animate-spin" aria-label="Carregando" />}
-          {resposta.ok ? `${total} ${total === 1 ? "item" : "itens"}` : ""}
+          {visaoEspecial ? contagemEspecial : resposta.ok ? `${total} ${total === 1 ? "item" : "itens"}` : ""}
         </span>
-        {pendenciasTexto && resposta.ok && resposta.pendenciasDisponiveis && <span>{pendenciasTexto}</span>}
+        {!visaoEspecial && pendenciasTexto && resposta.ok && resposta.pendenciasDisponiveis && <span>{pendenciasTexto}</span>}
         {filtrando && <Link className="font-medium text-[#2074B9] hover:underline" href={`${pathname}${montarQuery({ aba: filtros.aba, escopo: filtros.escopo, visao: filtros.visao })}`}>Limpar busca e filtros</Link>}
         {grupoAtual && filtros.q && <button type="button" className="font-medium text-[#2074B9] hover:underline" onClick={() => ir({ escopo: null })}>Buscar em todas</button>}
       </div>
 
-      <section className="flex min-w-0 flex-col gap-3" aria-label="Lista de produtos">
-        {!resposta.ok ? <Aviso>{resposta.erro}</Aviso> : (
+      {visaoEspecial === "navalha" && <KitsNavalha somenteLeitura busca={filtros.q} situacao="todas" hoje={hoje} cambio={null} aoResumo={aoResumoEspecial} />}
+      {visaoEspecial === "peneira" && <PeneirasPorModelo somenteLeitura busca={filtros.q} situacao="todas" hoje={hoje} cambio={null} aoResumo={aoResumoEspecial} />}
+
+      <section hidden={Boolean(visaoEspecial)} className="flex min-w-0 flex-col gap-3" aria-label="Lista de produtos">
+        {!resposta.ok ?<Aviso>{resposta.erro}</Aviso> : (
           <>
             {!resposta.pendenciasDisponiveis && <Aviso tipo="info">Os indicadores de pendência e a busca por linha dependem da atualização do banco de produtos (arquivo 034), ainda não aplicada.</Aviso>}
             {resposta.itens.length > 0 ? (

@@ -255,3 +255,9 @@ export function parseIpiNavalha(texto: unknown): { valor: number; erro?: undefin
 
 /** Padrão de IPI das navalhas, por determinação do usuário (não é conclusão fiscal). */
 export const IPI_PADRAO_NAVALHAS = 5.2;
+
+/** Navalhas e peneiras têm visão própria (kits / por modelo) no Reajuste e em Produtos. */
+export function tipoDaCategoria(nome: string | null | undefined): "navalha" | "peneira" | null {
+  const t = (nome ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return /navalhas?/.test(t) ? "navalha" : /peneiras?/.test(t) ? "peneira" : null;
+}

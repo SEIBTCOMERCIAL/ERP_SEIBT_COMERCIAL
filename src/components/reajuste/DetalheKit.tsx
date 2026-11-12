@@ -13,13 +13,15 @@ const ROTULO_GRUPO: Record<GrupoComponente, string> = { fixa: "Fixa", rotora: "R
 export const rotuloDoKit = (k: Pick<KitLista, "modelo" | "variante">) => (k.variante ? `${k.modelo} · ${k.variante}` : k.modelo);
 
 /** Painel lateral do kit: composição, totais com IPI explicados, último reajuste e histórico por componente. */
-export function DetalheKit({ kit, aoFechar, aoReajustarKit, aoIpiKit, aoReajustarPeca, aoIpiPeca }: {
+export function DetalheKit({ kit, aoFechar, aoReajustarKit, aoIpiKit, aoReajustarPeca, aoIpiPeca, somenteLeitura = false }: {
   kit: KitLista | null;
   aoFechar: () => void;
   aoReajustarKit: (kit: KitLista, alcance: AlcanceKit) => void;
   aoIpiKit: (kit: KitLista) => void;
   aoReajustarPeca: (item: ItemLista) => void;
   aoIpiPeca: (item: ItemLista, titulo: string) => void;
+  /** Consulta (Produtos): sem ações de reajuste, IPI ou histórico. */
+  somenteLeitura?: boolean;
 }) {
   const [alcance, setAlcance] = useState<AlcanceKit>("ambos");
   const [aberto, setAberto] = useState<string | null>(null);
@@ -42,7 +44,7 @@ export function DetalheKit({ kit, aoFechar, aoReajustarKit, aoIpiKit, aoReajusta
             <div className="overflow-x-auto rounded-lg border border-border">
               <table className="w-full min-w-[560px] text-xs">
                 <thead className="bg-muted text-left text-muted-foreground">
-                  <tr><th className={`${cel} font-medium`}>Componente</th><th className={`${cel} text-right font-medium`}>Qtd.</th><th className={`${cel} text-right font-medium`}>Unitário</th><th className={`${cel} text-right font-medium`}>Subtotal</th><th className={`${cel} text-right font-medium`}>IPI</th><th className={`${cel} text-right font-medium`}>Total c/ IPI</th><th className={`${cel} font-medium`}><span className="sr-only">Ações</span></th></tr>
+                  <tr><th className={`${cel} font-medium`}>Componente</th><th className={`${cel} text-right font-medium`}>Qtd.</th><th className={`${cel} text-right font-medium`}>Unitário</th><th className={`${cel} text-right font-medium`}>Subtotal</th><th className={`${cel} text-right font-medium`}>IPI</th><th className={`${cel} text-right font-medium`}>Total c/ IPI</th>{!somenteLeitura && <th className={`${cel} font-medium`}><span className="sr-only">Ações</span></th>}</tr>
                 </thead>
                 <tbody>
                   {kit.componentes.map((comp) => {
@@ -59,17 +61,17 @@ export function DetalheKit({ kit, aoFechar, aoReajustarKit, aoIpiKit, aoReajusta
                         <td className={`${cel} text-right tabular-nums`}>{comp.subtotal === null ? "—" : fmtBRL(comp.subtotal)}</td>
                         <td className={`${cel} text-right tabular-nums text-muted-foreground`}>{fmtPct(comp.ipi, false)}</td>
                         <td className={`${cel} text-right tabular-nums`}>{(() => { const v = totalLinhaComIpi(comp.pecas, comp.precoUnit, comp.ipi); return v === null ? "—" : fmtBRL(v); })()}</td>
-                        <td className={cel}>
+                        {!somenteLeitura && <td className={cel}>
                           <span className="flex flex-col items-end gap-1 whitespace-nowrap">
                             <button type="button" disabled={!comp.ativo} onClick={() => aoReajustarPeca(comp.item)} className="text-[#2074B9] hover:underline disabled:opacity-40" aria-label={`Reajustar a peça ${comp.codigoProduto}`}>Reajustar peça</button>
                             <button type="button" onClick={() => aoIpiPeca(comp.item, rotuloDoKit(kit))} className="text-[#2074B9] hover:underline" aria-label={`Alterar o IPI da peça ${comp.codigoProduto}`}>IPI</button>
                             <button type="button" aria-expanded={aberto === comp.produtoId} onClick={() => setAberto(aberto === comp.produtoId ? null : comp.produtoId)} className="text-[#2074B9] hover:underline" aria-label={`Histórico da peça ${comp.codigoProduto}`}>Histórico</button>
                           </span>
-                        </td>
+                        </td>}
                       </tr>
                     );
                   })}
-                  {kit.componentes.length === 0 && <tr><td colSpan={7} className="px-3 py-4 text-muted-foreground">Este kit ainda não tem componentes cadastrados.</td></tr>}
+                  {kit.componentes.length === 0 && <tr><td colSpan={somenteLeitura ? 6 : 7} className="px-3 py-4 text-muted-foreground">Este kit ainda não tem componentes cadastrados.</td></tr>}
                 </tbody>
               </table>
             </div>
@@ -95,7 +97,7 @@ export function DetalheKit({ kit, aoFechar, aoReajustarKit, aoIpiKit, aoReajusta
             </p>
           </section>
 
-          <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
+          {!somenteLeitura && <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
             <label className="flex items-center gap-2 text-sm text-muted-foreground">Reajustar
               <select value={alcance} onChange={(e) => setAlcance(e.target.value as AlcanceKit)} aria-label="Componentes a reajustar" className="h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
                 <option value="ambos">Fixas e rotoras</option><option value="fixas">Somente fixas</option><option value="rotoras">Somente rotoras</option>
@@ -103,7 +105,7 @@ export function DetalheKit({ kit, aoFechar, aoReajustarKit, aoIpiKit, aoReajusta
             </label>
             <button type="button" disabled={!kit.ativo} onClick={() => aoReajustarKit(kit, alcance)} className="h-10 rounded-lg bg-[#2C4F79] px-4 text-sm font-semibold text-white disabled:opacity-40">Reajustar kit</button>
             <button type="button" onClick={() => aoIpiKit(kit)} className="h-10 rounded-lg border border-border px-4 text-sm font-medium text-foreground hover:bg-muted">Alterar IPI do kit</button>
-          </div>
+          </div>}
         </div>
       )}
     </PainelLateral>

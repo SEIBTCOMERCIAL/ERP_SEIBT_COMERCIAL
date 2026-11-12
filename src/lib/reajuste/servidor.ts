@@ -3,6 +3,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { buscarTodos } from "@/lib/supabase/buscar-todos";
 import { emPartes } from "@/lib/propostas/alertas";
+import { tipoDaCategoria } from "./kits";
 import {
   COMPONENTES, MOTIVO_IGNORADO_TEXTO, componentesDoTipo, ehComponente, hojeSaoPaulo, parseMoeda, parsePercentual,
   periodoDoAno, planejarReajuste, situacaoDoItem, validarMotivo,
@@ -42,11 +43,7 @@ function agruparHistorico(linhas: Array<{ produto_id: string; componente: string
   return mapa;
 }
 
-/** Navalhas e peneiras têm visão própria no Reajuste (kits / por modelo). */
-export function tipoDaCategoria(nome: string | null | undefined): "navalha" | "peneira" | null {
-  const t = (nome ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-  return /navalhas?/.test(t) ? "navalha" : /peneiras?/.test(t) ? "peneira" : null;
-}
+export { tipoDaCategoria };
 
 function novoResumo(id: string, nome: string): ResumoEscopo {
   return { id, nome, total: 0, sem_reajuste: 0, parcial: 0, atualizado: 0, sem_preco: 0, inativos: 0 };

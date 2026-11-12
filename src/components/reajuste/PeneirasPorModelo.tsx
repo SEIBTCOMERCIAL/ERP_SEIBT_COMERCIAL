@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
-import { listarPeneirasReajuste } from "@/app/actions/reajuste";
+import { listarPeneirasConsulta, listarPeneirasReajuste } from "@/app/actions/reajuste";
 import type { FiltroSituacao, ItemLista, RespostaPeneiras } from "@/lib/reajuste/tipos";
 import { BarraSelecao } from "./BarraSelecao";
 import { DetalheItem, type Cambio } from "./DetalheItem";
@@ -14,9 +14,12 @@ import { TabelaItens } from "./TabelaItens";
 const botao = "inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground hover:bg-muted disabled:opacity-40";
 
 /** Peneiras agrupadas pelo modelo de equipamento ao qual estão ligadas, com medidas em ordem numérica. */
-export function PeneirasPorModelo({ busca, situacao, hoje, cambio, aoResumo }: {
+export function PeneirasPorModelo({ busca, situacao, hoje, cambio, aoResumo, somenteLeitura = false }: {
   busca: string; situacao: FiltroSituacao; hoje: string; cambio: Cambio | null; aoResumo: (r: ResumoVisao) => void;
+  /** Consulta (Produtos): sem seleção, situação de reajuste nem ações. */
+  somenteLeitura?: boolean;
 }) {
+  const listar = somenteLeitura ? listarPeneirasConsulta : listarPeneirasReajuste;
   const router = useRouter();
   const [pagina, setPagina] = useState(1);
   const [dados, setDados] = useState<Extract<RespostaPeneiras, { ok: true }> | null>(null);
@@ -32,11 +35,11 @@ export function PeneirasPorModelo({ busca, situacao, hoje, cambio, aoResumo }: {
   useEffect(() => {
     let cancelado = false;
     setCarregando(true);
-    listarPeneirasReajuste({ busca, situacao, pagina })
+    listar({ busca, situacao, pagina })
       .then((r) => { if (cancelado) return; setCarregando(false); if (r.ok) { setDados(r); setErro(null); } else setErro(r.erro); })
       .catch(() => { if (!cancelado) { setCarregando(false); setErro("Não foi possível carregar as peneiras. Tente novamente."); } });
     return () => { cancelado = true; };
-  }, [busca, situacao, pagina, versao]);
+  }, [busca, situacao, pagina, versao, listar]);
 
   useEffect(() => {
     if (!dados) return;
@@ -62,7 +65,7 @@ export function PeneirasPorModelo({ busca, situacao, hoje, cambio, aoResumo }: {
           <h3 className="flex items-baseline gap-2 text-sm font-semibold text-foreground">
             {g.modelo ?? "Modelo não definido"}<span className="text-xs font-normal text-muted-foreground">{g.itens.length} {g.itens.length === 1 ? "peneira" : "peneiras"}{g.modelo === null ? " · sem ligação com equipamento, disponíveis para revisão" : ""}</span>
           </h3>
-          <TabelaItens itens={g.itens} modo="pecas" selecao={selecao} mostrarEscopo={false} aoAlternar={alternar} aoAlternarPagina={alternarVarios} aoDetalhar={setDetalhe} />
+          <TabelaItens itens={g.itens} modo="pecas" selecao={selecao} mostrarEscopo={false} somenteLeitura={somenteLeitura} aoAlternar={alternar} aoAlternarPagina={alternarVarios} aoDetalhar={setDetalhe} />
         </div>
       ))}
       {dados && dados.grupos.length === 0 && !carregando && !erro && <p className="rounded-xl border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground">Nenhuma peneira encontrada com esses filtros.</p>}
@@ -83,7 +86,7 @@ export function PeneirasPorModelo({ busca, situacao, hoje, cambio, aoResumo }: {
           aoReajustar={() => setJanela({ escopo: { tipo: "itens", ids: Array.from(selecao) }, tipo: "peca", titulo: `${selecao.size} ${selecao.size === 1 ? "peneira selecionada" : "peneiras selecionadas"}` })} />
       )}
 
-      <DetalheItem item={detalhe} hoje={hoje} cambio={cambio} aoFechar={() => setDetalhe(null)} aoReajustar={reajustarItem} />
+      <DetalheItem somenteLeitura={somenteLeitura} item={detalhe} hoje={hoje} cambio={cambio} aoFechar={() => setDetalhe(null)} aoReajustar={reajustarItem} />
       {janela && <JanelaReajuste key={JSON.stringify(janela.escopo)} alvo={janela} aoFechar={() => setJanela(null)} aoConcluir={concluir} />}
     </section>
   );
