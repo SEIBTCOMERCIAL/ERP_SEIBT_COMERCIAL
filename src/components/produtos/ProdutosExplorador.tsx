@@ -26,6 +26,7 @@ import { FotoLinhaModal } from "./FotoLinhaModal";
 import { ListaProdutos, type AcaoLista } from "./ListaProdutos";
 import { ModeloFicha } from "./ModeloFicha";
 import { PecaPainel, type AlvoPeca } from "./PecaPainel";
+import { useConfirmar } from "@/components/ui/confirmar";
 
 function paraItemLista(p: ProdutoLista): ItemLista {
   return {
@@ -43,6 +44,7 @@ export function ProdutosExplorador({ filtros, nav, resposta, admin, camposFicha,
   const pathname = usePathname();
   const [navegando, iniciarNavegacao] = useTransition();
   const [pendente, iniciar] = useTransition();
+  const confirmar = useConfirmar();
   const [busca, setBusca] = useState(filtros.q);
   const [mensagem, setMensagem] = useState<{ tipo: "erro" | "sucesso"; texto: string } | null>(null);
   const [novoEquip, setNovoEquip] = useState(false);
@@ -86,7 +88,7 @@ export function ProdutosExplorador({ filtros, nav, resposta, admin, camposFicha,
 
   const hrefDetalhe = (p: ProdutoLista) => `/produtos/linhas/${p.linha_id}/${p.id}?de=${encodeURIComponent(montarQuery(filtros))}`;
 
-  function acao(a: AcaoLista, p: ProdutoLista) {
+  async function acao(a: AcaoLista, p: ProdutoLista) {
     setMensagem(null);
     if (a === "abrir_peca") { setAlvoPeca({ modo: "ver", id: p.id }); return; }
     if (a === "reajustar") {
@@ -106,7 +108,7 @@ export function ProdutosExplorador({ filtros, nav, resposta, admin, camposFicha,
     const texto = a === "excluir"
       ? `Excluir "${nome}"? O cadastro sai das telas e das propostas novas; o histórico de preços é preservado.${p.tipo === "peca" ? " A peça também será desvinculada dos equipamentos." : ""}`
       : a === "descontinuar" ? `Descontinuar "${nome}"? Ele deixa de aparecer em propostas novas e no catálogo, mas continua cadastrado.` : `Reativar "${nome}"?`;
-    if (!confirm(texto)) return;
+    if (!(await confirmar({ texto, perigo: a !== "reativar", confirmar: a === "excluir" ? "Excluir" : a === "descontinuar" ? "Descontinuar" : "Reativar" }))) return;
     iniciar(async () => {
       const r = await alterarSituacao(p.id, a).catch(() => null);
       if (!r) setMensagem({ tipo: "erro", texto: "Não foi possível concluir. Tente novamente." });
@@ -125,8 +127,8 @@ export function ProdutosExplorador({ filtros, nav, resposta, admin, camposFicha,
     });
   }
 
-  function excluirGrupo() {
-    if (!grupoAtual || !confirm(`Excluir ${maquinas ? "a linha" : "a categoria"} "${grupoAtual.nome}"? Só é possível se estiver vazia.`)) return;
+  async function excluirGrupo() {
+    if (!grupoAtual || !(await confirmar({ texto: `Excluir ${maquinas ? "a linha" : "a categoria"} "${grupoAtual.nome}"? Só é possível se estiver vazia.`, perigo: true, confirmar: "Excluir" }))) return;
     iniciar(async () => {
       const r = await (maquinas ? excluirLinha(grupoAtual.id) : excluirCategoriaPeca(grupoAtual.id)).catch(() => null);
       if (!r) setMensagem({ tipo: "erro", texto: "Não foi possível excluir. Tente novamente." });

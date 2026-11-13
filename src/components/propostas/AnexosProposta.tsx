@@ -6,6 +6,7 @@ import { Camera, Download, Eye, FileSpreadsheet, FileText, Image as ImageIcon, L
 import { createClient } from "@/lib/supabase/client";
 import { excluirAnexo, iniciarUploadAnexo, registrarAnexo } from "@/app/actions/propostas-anexos";
 import { formatDateTime } from "@/lib/utils";
+import { useConfirmar } from "@/components/ui/confirmar";
 
 export const CATEGORIAS_ANEXO = [
   { value: "pedido_pdf", label: "PDF do pedido" },
@@ -63,6 +64,7 @@ export function AnexosProposta({
   const entradaArquivo = useRef<HTMLInputElement>(null);
   const entradaCamera = useRef<HTMLInputElement>(null);
   const [categoria, setCategoria] = useState<string>("");
+  const confirmar = useConfirmar();
   const [envios, setEnvios] = useState<ItemEnvio[]>([]);
   const [aviso, setAviso] = useState<string | null>(null);
   const [ampliada, setAmpliada] = useState<AnexoView | null>(null);
@@ -94,7 +96,7 @@ export function AnexosProposta({
   }
 
   async function remover(a: AnexoView) {
-    if (!window.confirm(`Excluir o arquivo "${a.nome}"?`)) return;
+    if (!(await confirmar({ texto: `Excluir o arquivo "${a.nome}"?`, perigo: true, confirmar: "Excluir" }))) return;
     setExcluindo(a.id);
     const r = await excluirAnexo(a.id);
     setExcluindo(null);

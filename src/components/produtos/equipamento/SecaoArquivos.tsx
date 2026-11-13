@@ -10,6 +10,7 @@ import { LIMITE_UPLOAD_TEXTO } from "@/lib/produtos/regras";
 import type { ArquivoProduto } from "@/lib/produtos/tipos";
 import { Aviso, botaoLeve, botaoSecundario } from "../base";
 import type { ContextoEquipamento } from "./EquipamentoPagina";
+import { useConfirmar } from "@/components/ui/confirmar";
 
 /** Imagens (públicas, usadas no catálogo) e documentos (privados, com link temporário). */
 export function SecaoArquivos({ ctx, arquivos, erroCarga }: { ctx: ContextoEquipamento; arquivos: ArquivoProduto[]; erroCarga: boolean }) {
@@ -21,6 +22,7 @@ export function SecaoArquivos({ ctx, arquivos, erroCarga }: { ctx: ContextoEquip
   const [avisos, setAvisos] = useState<string[]>([]);
   const [ok, setOk] = useState<string | null>(null);
   const [pendente, iniciar] = useTransition();
+  const confirmar = useConfirmar();
   const inputImg = useRef<HTMLInputElement>(null);
   const inputDoc = useRef<HTMLInputElement>(null);
 
@@ -57,9 +59,9 @@ export function SecaoArquivos({ ctx, arquivos, erroCarga }: { ctx: ContextoEquip
     });
   }
 
-  function remover(a: ArquivoProduto) {
+  async function remover(a: ArquivoProduto) {
     const extra = a.principal ? " Ela é a foto principal: o catálogo passará a usar outra imagem (ou ficará sem foto)." : a.compartilhado ? " Este arquivo é compartilhado: só o vínculo com este equipamento é removido." : "";
-    if (!confirm(`Remover "${a.nome}"?${extra}`)) return;
+    if (!(await confirmar({ texto: `Remover "${a.nome}"?${extra}`, perigo: true, confirmar: "Remover" }))) return;
     setErro(null); setOk(null); setAvisos([]);
     iniciar(async () => {
       const r = await removerArquivoProduto(equip.id, a.id).catch(() => null);

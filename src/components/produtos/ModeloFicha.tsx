@@ -5,6 +5,7 @@ import { Trash2 } from "lucide-react";
 import { criarLinhaSpecCampo, excluirLinhaSpecCampo } from "@/app/actions/produtos-admin";
 import { PainelLateral } from "@/components/kanban/PainelLateral";
 import { Aviso, botaoLeve, botaoPrimario, campoCls } from "./base";
+import { useConfirmar } from "@/components/ui/confirmar";
 
 /** Campos da ficha técnica da linha. Excluir um campo do modelo não apaga os valores já salvos nos equipamentos. */
 export function ModeloFicha({ linha, campos, aberto, aoFechar, aoMudou }: {
@@ -13,6 +14,7 @@ export function ModeloFicha({ linha, campos, aberto, aoFechar, aoMudou }: {
   const [nome, setNome] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [pendente, iniciar] = useTransition();
+  const confirmar = useConfirmar();
 
   function adicionar(e: React.FormEvent) {
     e.preventDefault();
@@ -24,8 +26,8 @@ export function ModeloFicha({ linha, campos, aberto, aoFechar, aoMudou }: {
       setNome(""); aoMudou();
     });
   }
-  function remover(id: string, n: string) {
-    if (!confirm(`Remover o campo "${n}" do modelo da linha? Os valores já salvos nos equipamentos continuam guardados.`)) return;
+  async function remover(id: string, n: string) {
+    if (!(await confirmar({ texto: `Remover o campo "${n}" do modelo da linha? Os valores já salvos nos equipamentos continuam guardados.`, perigo: true, confirmar: "Remover" }))) return;
     setErro(null);
     iniciar(async () => {
       const r = await excluirLinhaSpecCampo(linha.id, id).catch(() => null);

@@ -19,6 +19,7 @@ import {
   type MotivoState,
 } from "@/app/actions/configuracoes";
 import { CATEGORIAS_MOTIVO, TIPOS_ETAPA } from "@/lib/propostas/crm";
+import { useConfirmar } from "@/components/ui/confirmar";
 
 const NAV = "#2C4F79";
 const BORDER = "#E2E8F0";
@@ -146,6 +147,7 @@ function FormFunil({ onClose }: { onClose: () => void }) {
 }
 
 export function FunilSection({ funis, etapas, ehAdmin, estruturaPendente }: { funis: FunilConfig[]; etapas: EtapaConfig[]; ehAdmin: boolean; estruturaPendente: boolean }) {
+  const confirmar = useConfirmar();
   const router = useRouter();
   const [funilId, setFunilId] = useState(funis[0]?.id ?? "");
   const [modal, setModal] = useState<{ tipo: "etapa"; etapa?: EtapaConfig } | { tipo: "funil" } | null>(null);
@@ -225,7 +227,7 @@ export function FunilSection({ funis, etapas, ehAdmin, estruturaPendente }: { fu
                           <button disabled={pendente} onClick={() => executar(() => toggleEtapaFunil(e.id, !e.ativo))} style={{ ...botaoMini, color: e.ativo ? "#d97706" : "#16A34A" }}>
                             {e.ativo ? <ToggleLeft size={12} /> : <ToggleRight size={12} />}{e.ativo ? "Desativar" : "Ativar"}
                           </button>
-                          <button disabled={pendente} onClick={() => { if (confirm(`Excluir a etapa "${e.nome}"?`)) executar(() => excluirEtapaFunil(e.id)); }} style={{ ...botaoMini, border: "1px solid #fca5a5", color: "#dc2626" }} aria-label="Excluir"><Trash2 size={12} /></button>
+                          <button disabled={pendente} onClick={async () => { if (await confirmar({ texto: `Excluir a etapa "${e.nome}"?`, perigo: true, confirmar: "Excluir" })) executar(() => excluirEtapaFunil(e.id)); }} style={{ ...botaoMini, border: "1px solid #fca5a5", color: "#dc2626" }} aria-label="Excluir"><Trash2 size={12} /></button>
                         </div>
                       </td>
                     )}

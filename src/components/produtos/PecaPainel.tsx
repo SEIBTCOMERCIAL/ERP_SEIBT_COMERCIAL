@@ -13,6 +13,7 @@ import { parseMoedaOpcional } from "@/lib/reajuste/regras";
 import type { PecaDetalhe } from "@/lib/produtos/tipos";
 import { Aviso, areaCls, botaoPrimario, botaoSecundario, Campo, campoCls, SituacaoPill, useAvisoSaida } from "./base";
 import { CampoMoeda, CampoTexto, formatarMoedaCampo } from "./campos";
+import { useConfirmar } from "@/components/ui/confirmar";
 
 export type AlvoPeca =
   | { modo: "ver"; id: string }
@@ -33,6 +34,7 @@ export function PecaPainel({ alvo, categorias, admin, aoFechar, aoMudou }: {
   const criando = alvo?.modo === "criar";
   const [dados, setDados] = useState<PecaDetalhe | null>(null);
   const [carregando, setCarregando] = useState(false);
+  const confirmar = useConfirmar();
   const [erroCarga, setErroCarga] = useState<string | null>(null);
   const [editando, setEditando] = useState(false);
   const [f, setF] = useState<Form>(vazio(null));
@@ -68,8 +70,8 @@ export function PecaPainel({ alvo, categorias, admin, aoFechar, aoMudou }: {
   const compartilhada = (dados?.equipamentos.length ?? 0) > 1;
   const precoExiste = !!dados && dados.preco_brl !== null;
 
-  function fechar() {
-    if (editando && alterado && !confirm("Há alterações não salvas. Descartar?")) return;
+  async function fechar() {
+    if (editando && alterado && !(await confirmar({ texto: "Há alterações não salvas. Descartar?", confirmar: "Descartar", perigo: true }))) return;
     aoFechar();
   }
 
@@ -109,13 +111,13 @@ export function PecaPainel({ alvo, categorias, admin, aoFechar, aoMudou }: {
     });
   }
 
-  function situacao(acao: "descontinuar" | "reativar" | "excluir") {
+  async function situacao(acao: "descontinuar" | "reativar" | "excluir") {
     if (!dados) return;
     const n = dados.equipamentos.length;
     const texto = acao === "excluir"
       ? `Excluir a peça "${dados.codigo}"?${n ? ` Ela será removida de ${n} ${n === 1 ? "equipamento" : "equipamentos"}.` : ""} O histórico de preços é preservado.`
       : acao === "descontinuar" ? `Descontinuar "${dados.codigo}"? Ela sai de propostas novas, mas continua cadastrada.` : `Reativar "${dados.codigo}"?`;
-    if (!confirm(texto)) return;
+    if (!(await confirmar({ texto, perigo: acao !== "reativar", confirmar: acao === "excluir" ? "Excluir" : acao === "descontinuar" ? "Descontinuar" : "Reativar" }))) return;
     setErro(null);
     iniciar(async () => {
       const r = await alterarSituacao(dados.id, acao).catch(() => null);

@@ -16,6 +16,7 @@ import { SecaoFicha } from "./SecaoFicha";
 import { SecaoPecas } from "./SecaoPecas";
 import { SecaoPrecos } from "./SecaoPrecos";
 import { SecaoVisaoGeral } from "./SecaoVisaoGeral";
+import { useConfirmar } from "@/components/ui/confirmar";
 
 export interface ContextoEquipamento {
   admin: boolean;
@@ -46,6 +47,7 @@ export function EquipamentoPagina({ admin, linha, equip, campos, categorias, arq
 }) {
   const router = useRouter();
   const [pendente, iniciar] = useTransition();
+  const confirmar = useConfirmar();
   const [verComoUsuario, setVerComoUsuario] = useState(false);
   const efetivoAdmin = admin && !verComoUsuario;
   const [versao, setVersao] = useState<string | null>(equip.versao);
@@ -76,13 +78,13 @@ export function EquipamentoPagina({ admin, linha, equip, campos, categorias, arq
     window.history.replaceState(null, "", `${window.location.pathname}?${p.toString()}`);
   }
 
-  function acao(a: "duplicar" | "descontinuar" | "reativar" | "excluir") {
+  async function acao(a: "duplicar" | "descontinuar" | "reativar" | "excluir") {
     setMensagem(null);
     const nome = equip.codigo;
     const texto = a === "excluir" ? `Excluir "${nome}"? Ele sai das telas e das propostas novas; o histórico de preços é preservado.`
       : a === "descontinuar" ? `Descontinuar "${nome}"? Ele deixa de aparecer em propostas novas e no catálogo, mas continua cadastrado.`
       : a === "reativar" ? `Reativar "${nome}"?` : null;
-    if (texto && !confirm(texto)) return;
+    if (texto && !(await confirmar({ texto, perigo: a !== "reativar", confirmar: a === "excluir" ? "Excluir" : a === "descontinuar" ? "Descontinuar" : "Reativar" }))) return;
     iniciar(async () => {
       if (a === "duplicar") {
         const r = await duplicarEquipamento(linha.id, equip.id).catch(() => null);

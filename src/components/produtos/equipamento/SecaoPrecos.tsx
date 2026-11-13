@@ -14,6 +14,7 @@ import { parseMoedaOpcional } from "@/lib/reajuste/regras";
 import { Aviso, botaoPrimario, botaoSecundario, Campo } from "../base";
 import { CampoMoeda } from "../campos";
 import type { ContextoEquipamento } from "./EquipamentoPagina";
+import { useConfirmar } from "@/components/ui/confirmar";
 
 /** Preços vigentes (vêm do Reajuste). Painéis são opções: máquina + 220 V e máquina + 380 V aparecem separados. */
 export function SecaoPrecos({ ctx, hoje, cambio }: { ctx: ContextoEquipamento; hoje: string; cambio: Cambio | null }) {
@@ -26,6 +27,7 @@ export function SecaoPrecos({ ctx, hoje, cambio }: { ctx: ContextoEquipamento; h
   const [erro, setErro] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [pendente, iniciar] = useTransition();
+  const confirmar = useConfirmar();
 
   const item: ItemLista = useMemo(() => ({
     id: equip.id, codigo: equip.codigo, descricao: equip.descricao, modelo: null, tipo: "maquina", ativo: equip.situacao !== "inativo",
@@ -60,9 +62,9 @@ export function SecaoPrecos({ ctx, hoje, cambio }: { ctx: ContextoEquipamento; h
     });
   }
 
-  function alternarConsulta() {
+  async function alternarConsulta() {
     const novo = !equip.solicitar_engenharia;
-    if (!confirm(novo ? "Marcar como preço sob consulta (solicitar com a Engenharia)? Os valores ficam guardados." : "Remover a marca de preço sob consulta?")) return;
+    if (!(await confirmar(novo ? "Marcar como preço sob consulta (solicitar com a Engenharia)? Os valores ficam guardados." : "Remover a marca de preço sob consulta?"))) return;
     setErro(null); setOk(null);
     iniciar(async () => {
       const r = await editarEquipamento(linha.id, equip.id, ctx.versao, { solicitarEngenharia: novo }).catch(() => null);

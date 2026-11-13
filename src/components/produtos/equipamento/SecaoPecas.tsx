@@ -14,6 +14,7 @@ import type { PecaBusca, VinculoPeca } from "@/lib/produtos/tipos";
 import { Aviso, botaoPrimario, botaoSecundario, campoCls, Modal } from "../base";
 import { PecaPainel, type AlvoPeca } from "../PecaPainel";
 import type { ContextoEquipamento } from "./EquipamentoPagina";
+import { useConfirmar } from "@/components/ui/confirmar";
 
 const ehNavalha = (nome: string) => /navalha/i.test(nome);
 
@@ -94,6 +95,7 @@ function LinhaVinculo({ v, admin, equipamentoId, mostrarFuro, aoMudou, aoEditar 
   const [qtd, setQtd] = useState(String(v.quantidade));
   const [erro, setErro] = useState<string | null>(null);
   const [pendente, iniciar] = useTransition();
+  const confirmar = useConfirmar();
   useEffect(() => { setQtd(String(v.quantidade)); }, [v.quantidade]);
   const total = v.peca.preco_brl === null ? null : v.peca.preco_brl * (1 + v.peca.ipi_pct / 100) * v.quantidade;
   const mudou = qtd.trim() !== String(v.quantidade);
@@ -107,8 +109,8 @@ function LinhaVinculo({ v, admin, equipamentoId, mostrarFuro, aoMudou, aoEditar 
       aoMudou();
     });
   }
-  function desvincular() {
-    if (!confirm(`Desvincular "${v.peca.codigo}" deste equipamento? A peça continua cadastrada${v.peca.equipamentos_usando > 1 ? ` e em uso em ${v.peca.equipamentos_usando - 1} outro(s) equipamento(s)` : ""}.`)) return;
+  async function desvincular() {
+    if (!(await confirmar({ perigo: true, confirmar: "Desvincular", texto: `Desvincular "${v.peca.codigo}" deste equipamento? A peça continua cadastrada${v.peca.equipamentos_usando > 1 ? ` e em uso em ${v.peca.equipamentos_usando - 1} outro(s) equipamento(s)` : ""}.` }))) return;
     setErro(null);
     iniciar(async () => {
       const r = await desvincularPeca(equipamentoId, v.id).catch(() => null);

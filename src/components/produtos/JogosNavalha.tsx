@@ -8,6 +8,7 @@ import {
 } from "@/app/actions/jogos-navalha";
 import { textoTotalJogo, type Jogo, type JogoItem } from "@/lib/propostas/jogos-navalha";
 import { formatCurrency } from "@/lib/utils";
+import { useConfirmar } from "@/components/ui/confirmar";
 
 export interface NavalhaCadastro {
   id: string;
@@ -144,6 +145,7 @@ function CartaoJogo({ jogo, navalhas, isAdmin, aberto }: { jogo: Jogo; navalhas:
   const [erro, setErro] = useState<string | null>(null);
   const [pendente, startTransition] = useTransition();
   const total = textoTotalJogo(jogo, formatCurrency);
+  const confirmar = useConfirmar();
 
   function executar(fn: () => Promise<{ error?: string }>, aoTerminar?: () => void) {
     setErro(null);
@@ -197,7 +199,7 @@ function CartaoJogo({ jogo, navalhas, isAdmin, aberto }: { jogo: Jogo; navalhas:
                       <td className="px-3 py-2.5">
                         <div className="flex gap-1.5">
                           <button type="button" onClick={() => setFormItem({ item: i })} aria-label="Editar linha" className="flex h-7 w-7 items-center justify-center rounded-md border border-border hover:border-[#2074B9]"><Pencil className="h-3 w-3" /></button>
-                          <button type="button" disabled={pendente} onClick={() => { if (confirm("Remover esta linha do jogo?")) executar(() => excluirItemJogoNavalha(i.id)); }} aria-label="Remover linha" className="flex h-7 w-7 items-center justify-center rounded-md border border-red-200 text-red-600 hover:bg-red-50"><Trash2 className="h-3 w-3" /></button>
+                          <button type="button" disabled={pendente} onClick={async () => { if (await confirmar({ texto: "Remover esta linha do jogo?", perigo: true, confirmar: "Remover" })) executar(() => excluirItemJogoNavalha(i.id)); }} aria-label="Remover linha" className="flex h-7 w-7 items-center justify-center rounded-md border border-red-200 text-red-600 hover:bg-red-50"><Trash2 className="h-3 w-3" /></button>
                         </div>
                       </td>
                     )}
@@ -228,7 +230,7 @@ function CartaoJogo({ jogo, navalhas, isAdmin, aberto }: { jogo: Jogo; navalhas:
               <button type="button" onClick={() => setEditandoJogo((v) => !v)} className="flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-[12px] font-medium"><Pencil className="h-3.5 w-3.5" />Nome e material</button>
               <button type="button" disabled={pendente} onClick={() => { const n = prompt("Nome do novo jogo (cópia deste, para trocar o material):", `${jogo.nome} (cópia)`); if (n) executar(() => duplicarJogoNavalha(jogo.id, n)); }} className="flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-[12px] font-medium"><Copy className="h-3.5 w-3.5" />Duplicar como novo jogo</button>
               <button type="button" disabled={pendente} onClick={() => executar(() => atualizarJogoNavalha(jogo.id, { nome: jogo.nome, material: jogo.material ?? "", ativo: !jogo.ativo }))} className="h-9 rounded-lg border border-border px-3 text-[12px] font-medium">{jogo.ativo ? "Desativar" : "Ativar"}</button>
-              <button type="button" disabled={pendente} onClick={() => { if (confirm(`Excluir o jogo "${jogo.nome}" e todas as linhas dele?`)) executar(() => excluirJogoNavalha(jogo.id)); }} className="flex h-9 items-center gap-1.5 rounded-lg border border-red-200 px-3 text-[12px] font-medium text-red-600 hover:bg-red-50"><Trash2 className="h-3.5 w-3.5" />Excluir jogo</button>
+              <button type="button" disabled={pendente} onClick={async () => { if (await confirmar({ texto: `Excluir o jogo "${jogo.nome}" e todas as linhas dele?`, perigo: true, confirmar: "Excluir" })) executar(() => excluirJogoNavalha(jogo.id)); }} className="flex h-9 items-center gap-1.5 rounded-lg border border-red-200 px-3 text-[12px] font-medium text-red-600 hover:bg-red-50"><Trash2 className="h-3.5 w-3.5" />Excluir jogo</button>
             </div>
           </div>
         )}

@@ -1,7 +1,9 @@
 "use client";
 
 import { Menu, Search, Moon, Sun } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
+import { BuscaGlobal } from "./BuscaGlobal";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { NotificationBell } from "@/components/notificacoes/NotificationBell";
@@ -14,6 +16,14 @@ interface TopbarProps {
 
 export function Topbar({ className, onAbrirMenu }: TopbarProps) {
   const { theme, setTheme } = useTheme();
+  const [buscando, setBuscando] = useState(false);
+
+  // Atalho: Ctrl+K (Windows) ou Cmd+K (Mac) abre a busca.
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setBuscando(true); } };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, []);
 
   return (
     <header
@@ -33,18 +43,19 @@ export function Topbar({ className, onAbrirMenu }: TopbarProps) {
 
       {/* Busca universal */}
       <button
+        type="button"
+        aria-label="Buscar clientes, propostas e produtos"
         className="flex h-9 w-9 items-center justify-center gap-2 rounded-lg border border-border bg-muted/50 text-sm text-muted-foreground transition-colors hover:bg-muted sm:w-64 sm:justify-start sm:px-3"
-        onClick={() => {
-          // TODO: Fase 1 — abre Ctrl+K (implementar em Fase 2)
-        }}
+        onClick={() => setBuscando(true)}
       >
         <Search className="h-3.5 w-3.5 shrink-0" />
         <span className="hidden flex-1 text-left sm:inline">Buscar...</span>
         <kbd className="hidden sm:inline-flex h-5 items-center gap-0.5 rounded border border-border bg-background px-1.5 text-[10px] font-medium text-muted-foreground">
-          <span>⌘</span>K
+          <span>Ctrl</span>K
         </kbd>
       </button>
       </div>
+      <BuscaGlobal aberta={buscando} aoFechar={() => setBuscando(false)} />
 
       {/* Ações */}
       <div className="flex items-center gap-1">

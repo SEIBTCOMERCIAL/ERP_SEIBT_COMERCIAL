@@ -5,6 +5,7 @@ import { criarEquipamento } from "@/app/actions/produtos-admin";
 import { rotulosPainel } from "@/lib/produtos/painel";
 import { Aviso, areaCls, botaoPrimario, botaoSecundario, Campo, campoCls, Modal } from "./base";
 import { CampoMoeda, CampoTexto } from "./campos";
+import { useConfirmar } from "@/components/ui/confirmar";
 
 /** Cadastro de equipamento novo. Os preços informados aqui são o preço inicial (ficam no histórico); depois só mudam pelo Reajuste. */
 export function FormEquipamento({ linha, camposFicha, aoFechar, aoCriado }: {
@@ -15,6 +16,7 @@ export function FormEquipamento({ linha, camposFicha, aoFechar, aoCriado }: {
   const [specs, setSpecs] = useState<Record<string, string>>({});
   const [erro, setErro] = useState<string | null>(null);
   const [pendente, iniciar] = useTransition();
+  const confirmar = useConfirmar();
   const mudou = Object.values(d).some((v) => v !== "" && v !== false) || Object.values(specs).some(Boolean);
   const set = (k: keyof typeof d) => (v: string) => setD((a) => ({ ...a, [k]: v }));
 
@@ -32,8 +34,12 @@ export function FormEquipamento({ linha, camposFicha, aoFechar, aoCriado }: {
     });
   }
 
+  async function descartar() {
+    if (!mudou || (await confirmar({ texto: "Descartar o cadastro em andamento?", confirmar: "Descartar", perigo: true }))) aoFechar();
+  }
+
   return (
-    <Modal titulo={`Novo equipamento — ${linha.nome}`} aoFechar={() => { if (!mudou || confirm("Descartar o cadastro em andamento?")) aoFechar(); }} bloqueado={pendente} largura="max-w-2xl">
+    <Modal titulo={`Novo equipamento — ${linha.nome}`} aoFechar={descartar} bloqueado={pendente} largura="max-w-2xl">
       <form onSubmit={enviar} className="flex flex-col gap-4 p-5">
         {erro && <Aviso>{erro}</Aviso>}
         <div className="grid gap-3 sm:grid-cols-2">
@@ -75,7 +81,7 @@ export function FormEquipamento({ linha, camposFicha, aoFechar, aoCriado }: {
         )}
 
         <div className="flex justify-end gap-2 border-t border-border pt-3">
-          <button type="button" className={botaoSecundario} disabled={pendente} onClick={() => { if (!mudou || confirm("Descartar o cadastro em andamento?")) aoFechar(); }}>Cancelar</button>
+          <button type="button" className={botaoSecundario} disabled={pendente} onClick={descartar}>Cancelar</button>
           <button type="submit" className={botaoPrimario} disabled={pendente}>{pendente ? "Salvando…" : "Cadastrar equipamento"}</button>
         </div>
       </form>

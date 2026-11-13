@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Sidebar, type SidebarProps } from "./Sidebar";
 import { Topbar } from "./Topbar";
+import { ConfirmarProvider } from "@/components/ui/confirmar";
 
 const CHAVE_RECOLHIDO = "erp-menu-recolhido";
 
@@ -34,6 +35,7 @@ export function AppShell({ usuario, children }: { usuario: SidebarProps["usuario
   };
 
   return (
+    <ConfirmarProvider>
     <div className="flex min-h-screen bg-[#F8FAFC] dark:bg-background">
       <Sidebar
         usuario={usuario}
@@ -48,5 +50,6 @@ export function AppShell({ usuario, children }: { usuario: SidebarProps["usuario
         <main className="flex min-w-0 flex-1 flex-col">{children}</main>
       </div>
     </div>
+    </ConfirmarProvider>
   );
 }

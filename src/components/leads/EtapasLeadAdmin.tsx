@@ -5,11 +5,13 @@ import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 import { atualizarEtapaLead, excluirEtapaLead, reordenarEtapaLead, salvarEtapaLead } from "@/app/actions/leads-etapas";
 import { TIPOS_ETAPA_LEAD, tipoDaEtapa, type EtapaLead } from "@/lib/leads/etapas";
 import { BORDER, botaoPrimario, botaoSecundario, campo, erroBox } from "./estilos";
+import { useConfirmar } from "@/components/ui/confirmar";
 
 export function EtapasLeadAdmin({ etapas }: { etapas: EtapaLead[] }) {
   const router = useRouter();
   const [erro, setErro] = useState("");
   const [pendente, iniciar] = useTransition();
+  const confirmar = useConfirmar();
   // O tipo só existe depois da migração 032.
   const temTipo = etapas.some((e) => e.tipo !== undefined);
 
@@ -48,7 +50,7 @@ export function EtapasLeadAdmin({ etapas }: { etapas: EtapaLead[] }) {
           <button type="submit" disabled={pendente} style={botaoSecundario}>Salvar</button>
           <button type="button" aria-label="Subir" disabled={pendente || i === 0} onClick={() => executar(() => reordenarEtapaLead(e.id, "subir"))} style={botaoSecundario}><ArrowUp size={14} /></button>
           <button type="button" aria-label="Descer" disabled={pendente || i === etapas.length - 1} onClick={() => executar(() => reordenarEtapaLead(e.id, "descer"))} style={botaoSecundario}><ArrowDown size={14} /></button>
-          <button type="button" aria-label="Excluir etapa" disabled={pendente} onClick={() => { if (window.confirm(`Excluir a etapa “${e.nome}”?`)) executar(() => excluirEtapaLead(e.id)); }} style={{ ...botaoSecundario, color: "#DC2626" }}><Trash2 size={14} /></button>
+          <button type="button" aria-label="Excluir etapa" disabled={pendente} onClick={async () => { if (await confirmar({ texto: `Excluir a etapa “${e.nome}”?`, perigo: true, confirmar: "Excluir" })) executar(() => excluirEtapaLead(e.id)); }} style={{ ...botaoSecundario, color: "#DC2626" }}><Trash2 size={14} /></button>
         </form>
       ))}
       <form onSubmit={(ev) => { ev.preventDefault(); const form = ev.currentTarget; executar(async () => { const r = await salvarEtapaLead(dadosDoForm(form)); if (!r.error) form.reset(); return r; }); }}
