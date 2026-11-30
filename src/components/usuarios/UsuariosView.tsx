@@ -2,7 +2,7 @@
 
 import { useState, useTransition, useEffect } from "react";
 import { useFormState, useFormStatus } from "react-dom";
-import { UserPlus, Edit2, Power, Key, X, CheckCircle2 } from "lucide-react";
+import { UserPlus, Pencil, Power, KeyRound, X, CheckCircle2 } from "lucide-react";
 import {
   criarUsuario,
   atualizarUsuario,
@@ -10,11 +10,14 @@ import {
   redefinirSenhaUsuario,
   type UsuarioFormState,
 } from "@/app/actions/usuarios";
-
-const NAV = "#2C4F79";
-const BORDER = "#E2E8F0";
-const BG = "#F8FAFC";
-const SUCCESS = "#16A34A";
+import { Janela } from "@/components/ui/janela";
+import { Aviso } from "@/components/ui/aviso";
+import { Marcador } from "@/components/ui/marcador";
+import { EstadoVazio } from "@/components/ui/estado-vazio";
+import { useConfirmar } from "@/components/ui/confirmar";
+import { botaoLeve, botaoPrimario, botaoSecundario, campoCls } from "@/components/ui/estilos";
+import { cabecalhoTabela, linhaTabela } from "@/components/ui/tabela-base";
+import { CabecalhoPagina, CampoForm, blocoCls, paginaCls, useAvisoRapido } from "@/components/ui/pagina";
 
 const PERFIS = [
   { value: "admin", label: "Administrador" },
@@ -48,51 +51,38 @@ const PRESETS: Record<string, string[]> = {
   engenharia: ["/dashboard", "/produtos", "/precificacao"],
 };
 
+const botaoPequeno = "inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-border bg-card px-2.5 text-caption text-foreground hover:bg-muted disabled:opacity-50";
+
 function PaginasCheckboxes({ defaultChecked }: { defaultChecked?: string[] }) {
   const [checked, setChecked] = useState<string[]>(defaultChecked ?? []);
   const [presetPerfil, setPresetPerfil] = useState("vendedor_interno");
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <div style={{ fontSize: 11, fontWeight: 600, textTransform: "uppercase" as const, color: "#374151", letterSpacing: "0.04em" }}>
-        Páginas visíveis <span style={{ fontWeight: 400, color: "#9ca3af", fontSize: 10 }}>(vazio = padrão do perfil)</span>
-      </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-        <select
-          value={presetPerfil}
-          onChange={(e) => setPresetPerfil(e.target.value)}
-          style={{ padding: "4px 8px", border: `1px solid ${BORDER}`, borderRadius: 4, fontSize: 11 }}
-        >
+    <fieldset className="flex flex-col gap-2 rounded-lg border border-border p-3">
+      <legend className="px-1 text-caption font-medium text-muted-foreground">Páginas visíveis <span className="font-normal">(vazio = padrão do perfil)</span></legend>
+      <div className="flex flex-wrap items-center gap-2">
+        <select aria-label="Perfil para pré-definir" value={presetPerfil} onChange={(e) => setPresetPerfil(e.target.value)} className={campoCls.replace("h-10 w-full", "h-8 w-auto")}>
           {PERFIS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
         </select>
-        <button type="button" onClick={() => setChecked(PRESETS[presetPerfil] ?? [])}
-          style={{ padding: "4px 10px", border: `1px solid ${BORDER}`, borderRadius: 4, fontSize: 11, cursor: "pointer", background: "#fff", fontWeight: 600 }}>
-          Pré-definir
-        </button>
-        {checked.length > 0 && (
-          <button type="button" onClick={() => setChecked([])}
-            style={{ padding: "4px 10px", border: `1px solid ${BORDER}`, borderRadius: 4, fontSize: 11, cursor: "pointer", background: "#fff", color: "#6b7b8d" }}>
-            Limpar
-          </button>
-        )}
+        <button type="button" onClick={() => setChecked(PRESETS[presetPerfil] ?? [])} className={botaoPequeno}>Pré-definir</button>
+        {checked.length > 0 && <button type="button" onClick={() => setChecked([])} className={botaoLeve}>Limpar</button>}
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 3 }}>
+      <div className="grid grid-cols-1 gap-x-3 gap-y-1.5 sm:grid-cols-2">
         {TODAS_PAGINAS.map((p) => (
-          <label key={p.href} style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, cursor: "pointer" }}>
+          <label key={p.href} className="flex cursor-pointer items-center gap-2 text-body text-foreground">
             <input
               type="checkbox"
               name="paginas_visiveis"
               value={p.href}
               checked={checked.includes(p.href)}
-              onChange={(e) => setChecked((prev) =>
-                e.target.checked ? [...prev, p.href] : prev.filter((x) => x !== p.href)
-              )}
+              onChange={(e) => setChecked((prev) => e.target.checked ? [...prev, p.href] : prev.filter((x) => x !== p.href))}
+              className="h-4 w-4 accent-seibt-navy"
             />
             {p.label}
           </label>
         ))}
       </div>
-    </div>
+    </fieldset>
   );
 }
 
@@ -102,55 +92,43 @@ function perfilLabel(p: string) {
 
 function SaveBtn({ label, pendingLabel }: { label: string; pendingLabel: string }) {
   const { pending } = useFormStatus();
+  return <button type="submit" disabled={pending} className={botaoPrimario}>{pending ? pendingLabel : label}</button>;
+}
+
+function Field({ label, name, type = "text", required, placeholder, defaultValue }: {
+  label: string; name: string; type?: string; required?: boolean; placeholder?: string; defaultValue?: string;
+}) {
   return (
-    <button
-      type="submit"
-      disabled={pending}
-      style={{
-        padding: "9px 20px",
-        background: NAV,
-        color: "#fff",
-        border: "none",
-        borderRadius: 8,
-        fontSize: 13,
-        fontWeight: 700,
-        cursor: pending ? "not-allowed" : "pointer",
-        opacity: pending ? 0.7 : 1,
-      }}
-    >
-      {pending ? pendingLabel : label}
-    </button>
+    <CampoForm rotulo={label} obrigatorio={required} htmlFor={`usuario-${name}`}>
+      <input id={`usuario-${name}`} type={type} name={name} defaultValue={defaultValue} placeholder={placeholder ?? label} required={required} className={campoCls} />
+    </CampoForm>
   );
 }
 
-function Field({
-  label,
-  name,
-  type = "text",
-  required,
-  placeholder,
-  defaultValue,
-}: {
-  label: string;
-  name: string;
-  type?: string;
-  required?: boolean;
-  placeholder?: string;
-  defaultValue?: string;
-}) {
+function CampoPerfil({ defaultValue }: { defaultValue?: string }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-      <label style={{ fontSize: 11, fontWeight: 600, textTransform: "uppercase" as const, color: "#374151", letterSpacing: "0.04em" }}>
-        {label} {required && <span style={{ color: "#dc2626" }}>*</span>}
-      </label>
-      <input
-        type={type}
-        name={name}
-        defaultValue={defaultValue}
-        placeholder={placeholder ?? label}
-        required={required}
-        style={{ padding: "8px 10px", border: `1px solid ${BORDER}`, borderRadius: 6, fontSize: 13 }}
-      />
+    <CampoForm rotulo="Perfil" obrigatorio htmlFor="usuario-perfil">
+      <select id="usuario-perfil" name="perfil" required defaultValue={defaultValue} className={campoCls}>
+        {PERFIS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+      </select>
+    </CampoForm>
+  );
+}
+
+function CampoConfigurar({ defaultChecked }: { defaultChecked?: boolean }) {
+  return (
+    <label className="flex cursor-pointer items-center gap-2 text-body text-foreground">
+      <input type="checkbox" name="pode_configurar" value="true" defaultChecked={defaultChecked} className="h-4 w-4 accent-seibt-navy" />
+      Acesso às Configurações do sistema
+    </label>
+  );
+}
+
+function Rodape({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+  return (
+    <div className="flex justify-end gap-2 border-t border-border pt-4">
+      <button type="button" onClick={onClose} className={botaoSecundario}>Cancelar</button>
+      {children}
     </div>
   );
 }
@@ -160,57 +138,27 @@ function CriarForm({ onClose }: { onClose: (refresh?: boolean) => void }) {
 
   if (state.success) {
     return (
-      <div style={{ padding: 24, textAlign: "center" }}>
-        <CheckCircle2 size={40} color={SUCCESS} style={{ marginBottom: 14 }} />
-        <div style={{ fontWeight: 700, color: NAV, fontSize: 16, marginBottom: 8 }}>Usuário criado!</div>
-        <div style={{ fontSize: 13, color: "#6b7b8d", marginBottom: 8 }}>Senha temporária:</div>
-        <code style={{ background: BG, border: `1px solid ${BORDER}`, padding: "6px 14px", borderRadius: 6, fontSize: 15, fontWeight: 700, color: NAV, display: "block", marginBottom: 12 }}>
-          {state.senhaTemporaria}
-        </code>
-        <div style={{ fontSize: 12, color: "#9ca3af", marginBottom: 20 }}>
-          Comunique a senha ao usuário. Peça para alterar no primeiro acesso.
-        </div>
-        <button
-          onClick={() => onClose(true)}
-          style={{ padding: "9px 24px", background: NAV, color: "#fff", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: "pointer" }}
-        >
-          Fechar
-        </button>
+      <div className="flex flex-col items-center gap-2 p-6 text-center">
+        <CheckCircle2 className="h-10 w-10 text-success" aria-hidden />
+        <p className="text-title text-foreground">Usuário criado</p>
+        <p className="text-small text-muted-foreground">Senha temporária:</p>
+        <code className="rounded-lg border border-border bg-muted px-4 py-2 font-mono text-title text-foreground">{state.senhaTemporaria}</code>
+        <p className="text-caption text-muted-foreground">Comunique a senha ao usuário. Peça para alterar no primeiro acesso.</p>
+        <button onClick={() => onClose(true)} className={`${botaoPrimario} mt-3`}>Fechar</button>
       </div>
     );
   }
 
   return (
-    <form action={action} style={{ display: "flex", flexDirection: "column", gap: 14, padding: 24 }}>
-      {state.error && (
-        <div style={{ background: "#fee2e2", border: "1px solid #fca5a5", borderRadius: 8, padding: "10px 14px", fontSize: 13, color: "#dc2626" }}>
-          {state.error}
-        </div>
-      )}
+    <form action={action} className="flex flex-col gap-4 p-5">
+      {state.error && <Aviso>{state.error}</Aviso>}
       <Field label="Nome completo" name="nome" required />
       <Field label="E-mail" name="email" type="email" required />
-      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-        <label style={{ fontSize: 11, fontWeight: 600, textTransform: "uppercase" as const, color: "#374151", letterSpacing: "0.04em" }}>Perfil *</label>
-        <select name="perfil" required style={{ padding: "8px 10px", border: `1px solid ${BORDER}`, borderRadius: 6, fontSize: 13 }}>
-          {PERFIS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-        </select>
-      </div>
+      <CampoPerfil />
       <Field label="Iniciais PDF (2–3 letras)" name="iniciais_pdf" placeholder="ex: LS" />
-      <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, cursor: "pointer" }}>
-        <input type="checkbox" name="pode_configurar" value="true" />
-        Acesso às Configurações do sistema
-      </label>
+      <CampoConfigurar />
       <PaginasCheckboxes />
-      <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, paddingTop: 8 }}>
-        <button
-          type="button"
-          onClick={() => onClose()}
-          style={{ padding: "9px 20px", border: `1px solid ${BORDER}`, borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: "pointer", background: "#fff" }}
-        >
-          Cancelar
-        </button>
-        <SaveBtn label="Criar usuário" pendingLabel="Criando..." />
-      </div>
+      <Rodape onClose={() => onClose()}><SaveBtn label="Criar usuário" pendingLabel="Criando..." /></Rodape>
     </form>
   );
 }
@@ -235,41 +183,15 @@ function EditarForm({ usuario, onClose }: { usuario: Usuario; onClose: (refresh?
   }, [state.success]);
 
   return (
-    <form action={action} style={{ display: "flex", flexDirection: "column", gap: 14, padding: 24 }}>
+    <form action={action} className="flex flex-col gap-4 p-5">
       <input type="hidden" name="id" value={usuario.id} />
-      {state.error && (
-        <div style={{ background: "#fee2e2", border: "1px solid #fca5a5", borderRadius: 8, padding: "10px 14px", fontSize: 13, color: "#dc2626" }}>
-          {state.error}
-        </div>
-      )}
+      {state.error && <Aviso>{state.error}</Aviso>}
       <Field label="Nome completo" name="nome" required defaultValue={usuario.nome} />
-      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-        <label style={{ fontSize: 11, fontWeight: 600, textTransform: "uppercase" as const, color: "#374151", letterSpacing: "0.04em" }}>Perfil *</label>
-        <select
-          name="perfil"
-          required
-          defaultValue={usuario.perfil}
-          style={{ padding: "8px 10px", border: `1px solid ${BORDER}`, borderRadius: 6, fontSize: 13 }}
-        >
-          {PERFIS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-        </select>
-      </div>
+      <CampoPerfil defaultValue={usuario.perfil} />
       <Field label="Iniciais PDF" name="iniciais_pdf" defaultValue={usuario.iniciais_pdf ?? ""} placeholder="ex: LS" />
-      <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, cursor: "pointer" }}>
-        <input type="checkbox" name="pode_configurar" value="true" defaultChecked={usuario.pode_configurar} />
-        Acesso às Configurações do sistema
-      </label>
+      <CampoConfigurar defaultChecked={usuario.pode_configurar} />
       <PaginasCheckboxes defaultChecked={usuario.paginas_visiveis ?? []} />
-      <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, paddingTop: 8 }}>
-        <button
-          type="button"
-          onClick={() => onClose()}
-          style={{ padding: "9px 20px", border: `1px solid ${BORDER}`, borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: "pointer", background: "#fff" }}
-        >
-          Cancelar
-        </button>
-        <SaveBtn label="Salvar" pendingLabel="Salvando..." />
-      </div>
+      <Rodape onClose={() => onClose()}><SaveBtn label="Salvar" pendingLabel="Salvando..." /></Rodape>
     </form>
   );
 }
@@ -277,172 +199,131 @@ function EditarForm({ usuario, onClose }: { usuario: Usuario; onClose: (refresh?
 export function UsuariosView({ initialUsuarios }: { initialUsuarios: Usuario[] }) {
   const [usuarios, setUsuarios] = useState(initialUsuarios);
   const [modal, setModal] = useState<{ type: "criar" } | { type: "editar"; usuario: Usuario } | null>(null);
-  const [resetResult, setResetResult] = useState<{ senha: string } | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [resetResult, setResetResult] = useState<{ senha: string; nome: string } | null>(null);
   const [isPending, startTransition] = useTransition();
-
-  function showToast(msg: string) {
-    setToast(msg);
-    setTimeout(() => setToast(null), 3000);
-  }
+  const aviso = useAvisoRapido();
+  const confirmar = useConfirmar();
 
   function closeModal(refresh?: boolean) {
     setModal(null);
     if (refresh) window.location.reload();
   }
 
-  function handleToggle(u: Usuario) {
+  async function handleToggle(u: Usuario) {
+    if (u.ativo && !(await confirmar({ titulo: "Desativar usuário", texto: `${u.nome} deixará de conseguir entrar no sistema. Os dados dele continuam guardados e ele pode ser ativado de novo.`, confirmar: "Desativar", perigo: true }))) return;
     startTransition(async () => {
       const res = await toggleAtivoUsuario(u.id, !u.ativo);
       if (res?.error) {
-        showToast(`Erro: ${res.error}`);
+        aviso.mostrar(`Erro: ${res.error}`, true);
       } else {
         setUsuarios((prev) => prev.map((x) => (x.id === u.id ? { ...x, ativo: !u.ativo } : x)));
-        showToast(u.ativo ? "Usuário desativado." : "Usuário ativado.");
+        aviso.mostrar(u.ativo ? "Usuário desativado." : "Usuário ativado.");
       }
     });
   }
 
-  function handleReset(u: Usuario) {
+  async function handleReset(u: Usuario) {
+    if (!(await confirmar({ titulo: "Redefinir senha", texto: `Uma nova senha temporária será criada para ${u.nome}. A senha atual deixa de funcionar.`, confirmar: "Redefinir senha" }))) return;
     startTransition(async () => {
       const res = await redefinirSenhaUsuario(u.id, u.email);
       if (res?.error) {
-        showToast(`Erro: ${res.error}`);
+        aviso.mostrar(`Erro: ${res.error}`, true);
       } else {
-        setResetResult({ senha: res.novaSenha ?? "Seibt@2026!" });
+        setResetResult({ senha: res.novaSenha ?? "Seibt@2026!", nome: u.nome });
       }
     });
   }
 
   const sorted = [...usuarios].sort((a, b) => (a.ativo === b.ativo ? 0 : a.ativo ? -1 : 1));
+  const ativos = usuarios.filter((u) => u.ativo).length;
 
   function initials(u: Usuario) {
     if (u.iniciais_pdf) return u.iniciais_pdf.toUpperCase();
     return u.nome.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
   }
 
-  return (
-    <div style={{ padding: 24, maxWidth: 1040, margin: "0 auto" }}>
-      {toast && (
-        <div style={{ position: "fixed", top: 16, right: 16, background: NAV, color: "#fff", padding: "10px 18px", borderRadius: 8, fontSize: 13, fontWeight: 600, zIndex: 9999, boxShadow: "0 4px 12px rgba(0,0,0,0.15)" }}>
-          {toast}
-        </div>
-      )}
+  const Acoes = ({ u }: { u: Usuario }) => (
+    <div className="flex flex-wrap gap-1.5 md:flex-nowrap">
+      <button onClick={() => setModal({ type: "editar", usuario: u })} className={botaoPequeno}><Pencil className="h-3.5 w-3.5" aria-hidden /> Editar</button>
+      <button onClick={() => handleToggle(u)} disabled={isPending} className={`${botaoPequeno} ${u.ativo ? "text-danger-text dark:text-red-300" : "text-success-text dark:text-green-300"}`}>
+        <Power className="h-3.5 w-3.5" aria-hidden /> {u.ativo ? "Desativar" : "Ativar"}
+      </button>
+      <button onClick={() => handleReset(u)} disabled={isPending} className={botaoPequeno}><KeyRound className="h-3.5 w-3.5" aria-hidden /> Senha</button>
+    </div>
+  );
+  const Avatar = ({ u }: { u: Usuario }) => (
+    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-caption font-semibold text-foreground">{initials(u)}</span>
+  );
 
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
-        <div>
-          <h1 style={{ fontSize: 22, fontWeight: 700, color: NAV, margin: 0 }}>Usuários</h1>
-          <p style={{ fontSize: 13, color: "#6b7b8d", marginTop: 4 }}>
-            {usuarios.filter((u) => u.ativo).length} ativo{usuarios.filter((u) => u.ativo).length !== 1 ? "s" : ""} · {usuarios.length} total
-          </p>
-        </div>
-        <button
-          onClick={() => setModal({ type: "criar" })}
-          style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "9px 18px", background: NAV, color: "#fff", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: "pointer" }}
-        >
-          <UserPlus size={15} /> Novo Usuário
-        </button>
-      </div>
+  return (
+    <div className={paginaCls}>
+      {aviso.elemento}
+      <CabecalhoPagina
+        titulo="Usuários"
+        descricao={`${ativos} ${ativos === 1 ? "ativo" : "ativos"} · ${usuarios.length} no total`}
+        acoes={<button onClick={() => setModal({ type: "criar" })} className={botaoPrimario}><UserPlus className="h-4 w-4" aria-hidden /> Novo usuário</button>}
+      />
 
       {resetResult && (
-        <div style={{ background: "#f0fdf4", border: "1px solid #86efac", borderRadius: 8, padding: "14px 18px", marginBottom: 20, display: "flex", alignItems: "center", gap: 12, justifyContent: "space-between" }}>
-          <div>
-            <div style={{ fontWeight: 700, color: "#15803d", fontSize: 13, marginBottom: 4 }}>Senha redefinida!</div>
-            <div style={{ fontSize: 13 }}>Nova senha temporária: <code style={{ background: "#dcfce7", padding: "2px 10px", borderRadius: 4, fontWeight: 700 }}>{resetResult.senha}</code></div>
+        <Aviso tipo="sucesso">
+          <div className="flex items-start justify-between gap-3">
+            <p>Senha de {resetResult.nome} redefinida. Nova senha temporária: <code className="rounded bg-card px-2 py-0.5 font-mono font-semibold">{resetResult.senha}</code></p>
+            <button onClick={() => setResetResult(null)} aria-label="Fechar aviso" className="shrink-0"><X className="h-4 w-4" /></button>
           </div>
-          <button onClick={() => setResetResult(null)} style={{ background: "none", border: "none", cursor: "pointer" }}>
-            <X size={16} color="#6b7b8d" />
-          </button>
-        </div>
+        </Aviso>
       )}
 
-      <div style={{ background: "#fff", border: `1px solid ${BORDER}`, borderRadius: 10, overflow: "hidden" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
-          <thead>
-            <tr style={{ background: BG, borderBottom: `1px solid ${BORDER}` }}>
-              {["Usuário", "E-mail", "Perfil", "Configurações", "Situação", "Ações"].map((h) => (
-                <th key={h} style={{ padding: "10px 16px", textAlign: "left", fontSize: 11, fontWeight: 700, color: "#6b7b8d", textTransform: "uppercase" as const, letterSpacing: "0.04em" }}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {sorted.map((u, i) => (
-              <tr
-                key={u.id}
-                style={{ borderBottom: i < sorted.length - 1 ? `1px solid ${BORDER}` : "none", opacity: u.ativo ? 1 : 0.55 }}
-              >
-                <td style={{ padding: "12px 16px" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    <div style={{ width: 34, height: 34, borderRadius: 8, background: `${NAV}18`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 800, color: NAV, flexShrink: 0 }}>
-                      {initials(u)}
-                    </div>
-                    <span style={{ fontWeight: 600, fontSize: 13, color: "#1a1a1a" }}>{u.nome}</span>
+      {sorted.length === 0 ? (
+        <EstadoVazio titulo="Nenhum usuário cadastrado" />
+      ) : (
+        <>
+          <ul className={`${blocoCls} divide-y divide-border/70 md:hidden`}>
+            {sorted.map((u) => (
+              <li key={u.id} className={`flex flex-col gap-2 p-4 ${u.ativo ? "" : "opacity-60"}`}>
+                <div className="flex items-center gap-3">
+                  <Avatar u={u} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-body font-medium text-foreground">{u.nome}</p>
+                    <p className="truncate text-small text-muted-foreground">{u.email}</p>
                   </div>
-                </td>
-                <td style={{ padding: "12px 16px", fontSize: 13, color: "#6b7b8d" }}>{u.email}</td>
-                <td style={{ padding: "12px 16px" }}>
-                  <span style={{ padding: "3px 10px", borderRadius: 20, fontSize: 11, fontWeight: 700, background: `${NAV}14`, color: NAV }}>
-                    {perfilLabel(u.perfil)}
-                  </span>
-                </td>
-                <td style={{ padding: "12px 16px", fontSize: 13, color: u.pode_configurar ? SUCCESS : "#9ca3af", fontWeight: u.pode_configurar ? 600 : 400 }}>
-                  {u.pode_configurar ? "Sim" : "Não"}
-                </td>
-                <td style={{ padding: "12px 16px" }}>
-                  <span style={{ padding: "3px 10px", borderRadius: 20, fontSize: 11, fontWeight: 700, background: u.ativo ? "#dcfce7" : "#f3f4f6", color: u.ativo ? "#15803d" : "#6b7b8d" }}>
-                    {u.ativo ? "Ativo" : "Inativo"}
-                  </span>
-                </td>
-                <td style={{ padding: "12px 16px" }}>
-                  <div style={{ display: "flex", gap: 6 }}>
-                    <button
-                      onClick={() => setModal({ type: "editar", usuario: u })}
-                      style={{ padding: "5px 10px", border: `1px solid ${BORDER}`, borderRadius: 6, background: "#fff", cursor: "pointer", display: "flex", alignItems: "center", gap: 4, fontSize: 12 }}
-                    >
-                      <Edit2 size={12} /> Editar
-                    </button>
-                    <button
-                      onClick={() => handleToggle(u)}
-                      disabled={isPending}
-                      style={{ padding: "5px 10px", border: `1px solid ${BORDER}`, borderRadius: 6, background: "#fff", cursor: "pointer", display: "flex", alignItems: "center", gap: 4, fontSize: 12, color: u.ativo ? "#dc2626" : SUCCESS }}
-                    >
-                      <Power size={12} /> {u.ativo ? "Desativar" : "Ativar"}
-                    </button>
-                    <button
-                      onClick={() => handleReset(u)}
-                      disabled={isPending}
-                      style={{ padding: "5px 10px", border: `1px solid ${BORDER}`, borderRadius: 6, background: "#fff", cursor: "pointer", display: "flex", alignItems: "center", gap: 4, fontSize: 12, color: "#d97706" }}
-                    >
-                      <Key size={12} /> Senha
-                    </button>
-                  </div>
-                </td>
-              </tr>
+                </div>
+                <p className="flex flex-wrap gap-x-3 gap-y-1 text-caption text-muted-foreground">
+                  <span>{perfilLabel(u.perfil)}</span>
+                  <Marcador tom={u.ativo ? "positivo" : "neutro"}>{u.ativo ? "Ativo" : "Inativo"}</Marcador>
+                  {u.pode_configurar && <span>Acessa Configurações</span>}
+                </p>
+                <Acoes u={u} />
+              </li>
             ))}
-            {sorted.length === 0 && (
-              <tr>
-                <td colSpan={6} style={{ padding: 40, textAlign: "center", fontSize: 13, color: "#9ca3af" }}>Nenhum usuário cadastrado.</td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+          </ul>
+
+          <div className={`${blocoCls} hidden overflow-x-auto md:block`}>
+            <table className="w-full min-w-[860px] text-body">
+              <thead>
+                <tr>{["Usuário", "E-mail", "Perfil", "Configurações", "Situação", "Ações"].map((h) => <th key={h} className={cabecalhoTabela}>{h}</th>)}</tr>
+              </thead>
+              <tbody>
+                {sorted.map((u) => (
+                  <tr key={u.id} className={`${linhaTabela} ${u.ativo ? "" : "opacity-60"}`}>
+                    <td className="px-3 py-2.5"><div className="flex items-center gap-2.5"><Avatar u={u} /><span className="max-w-[14rem] truncate font-medium text-foreground" title={u.nome}>{u.nome}</span></div></td>
+                    <td className="max-w-[14rem] truncate px-3 py-2.5 text-small text-muted-foreground" title={u.email}>{u.email}</td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-small text-foreground">{perfilLabel(u.perfil)}</td>
+                    <td className="px-3 py-2.5 text-small text-muted-foreground">{u.pode_configurar ? "Sim" : "Não"}</td>
+                    <td className="px-3 py-2.5"><Marcador tom={u.ativo ? "positivo" : "neutro"}>{u.ativo ? "Ativo" : "Inativo"}</Marcador></td>
+                    <td className="px-3 py-2.5"><Acoes u={u} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
 
       {modal && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
-          <div style={{ background: "#fff", borderRadius: 12, width: 480, maxHeight: "90vh", overflow: "auto", boxShadow: "0 20px 60px rgba(0,0,0,0.2)" }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "20px 24px 0" }}>
-              <h2 style={{ fontSize: 16, fontWeight: 700, color: NAV, margin: 0 }}>
-                {modal.type === "criar" ? "Novo Usuário" : "Editar Usuário"}
-              </h2>
-              <button onClick={() => closeModal()} style={{ background: "none", border: "none", cursor: "pointer" }}>
-                <X size={18} color="#6b7b8d" />
-              </button>
-            </div>
-            {modal.type === "criar" && <CriarForm onClose={closeModal} />}
-            {modal.type === "editar" && <EditarForm usuario={modal.usuario} onClose={closeModal} />}
-          </div>
-        </div>
+        <Janela titulo={modal.type === "criar" ? "Novo usuário" : "Editar usuário"} aoFechar={() => closeModal()} largura="max-w-lg">
+          {modal.type === "criar" && <CriarForm onClose={closeModal} />}
+          {modal.type === "editar" && <EditarForm usuario={modal.usuario} onClose={closeModal} />}
+        </Janela>
       )}
     </div>
   );

@@ -2,19 +2,19 @@
 
 import { useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
-import { CheckCircle2, DollarSign, BellRing } from "lucide-react";
+import { DollarSign, BellRing } from "lucide-react";
 import {
   atualizarCambio,
   salvarPrazosInatividade,
   type CambioState,
   type InatividadeState,
 } from "@/app/actions/configuracoes";
+import { Aviso } from "@/components/ui/aviso";
+import { botaoPrimario, campoCls } from "@/components/ui/estilos";
+import { cabecalhoTabela } from "@/components/ui/tabela-base";
+import { CabecalhoPagina, CampoForm } from "@/components/ui/pagina";
+import { SecaoConfig } from "./secao";
 import { FunilSection, MotivosSection, type EtapaConfig, type MotivoConfig } from "./FunilMotivosAdmin";
-
-const NAV = "#2C4F79";
-const BORDER = "#E2E8F0";
-const BG = "#F8FAFC";
-const SUCCESS = "#16A34A";
 
 interface Taxa {
   id: string;
@@ -37,12 +37,7 @@ interface PrazoInatividade {
 
 function SaveBtn({ label, pendingLabel }: { label: string; pendingLabel: string }) {
   const { pending } = useFormStatus();
-  return (
-    <button type="submit" disabled={pending}
-      style={{ padding: "9px 18px", background: NAV, color: "#fff", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: pending ? "not-allowed" : "pointer", opacity: pending ? 0.7 : 1 }}>
-      {pending ? pendingLabel : label}
-    </button>
-  );
+  return <button type="submit" disabled={pending} className={botaoPrimario}>{pending ? pendingLabel : label}</button>;
 }
 
 function CambioSection({ taxaAtual, historico }: { taxaAtual: number | null; historico: Taxa[] }) {
@@ -50,86 +45,48 @@ function CambioSection({ taxaAtual, historico }: { taxaAtual: number | null; his
   const [showHistory, setShowHistory] = useState(false);
 
   return (
-    <div style={{ background: "#fff", border: `1px solid ${BORDER}`, borderRadius: 10, overflow: "hidden" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "16px 20px", borderBottom: `1px solid ${BORDER}`, background: BG }}>
-        <div style={{ width: 32, height: 32, borderRadius: 8, background: `${SUCCESS}18`, display: "flex", alignItems: "center", justifyContent: "center" }}>
-          <DollarSign size={16} color={SUCCESS} />
-        </div>
-        <div>
-          <div style={{ fontWeight: 700, fontSize: 14, color: NAV }}>Câmbio USD</div>
-          <div style={{ fontSize: 12, color: "#6b7b8d" }}>Taxa atual para cotações em dólar</div>
-        </div>
-      </div>
-      <div style={{ padding: 20 }}>
+    <SecaoConfig icone={DollarSign} titulo="Câmbio USD" descricao="Taxa atual para cotações em dólar">
+      <div className="flex flex-col gap-4 p-4 sm:p-5">
         {taxaAtual && (
-          <div style={{ background: BG, border: `1px solid ${BORDER}`, borderRadius: 8, padding: "14px 18px", marginBottom: 20, display: "flex", alignItems: "center", gap: 12 }}>
-            <div>
-              <div style={{ fontSize: 11, fontWeight: 600, color: "#6b7b8d", textTransform: "uppercase" as const, marginBottom: 4 }}>Taxa vigente</div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: NAV }}>R$ {taxaAtual.toFixed(4)}</div>
-            </div>
+          <div>
+            <p className="text-caption text-muted-foreground">Taxa vigente</p>
+            <p className="text-2xl font-semibold tabular-nums text-foreground">R$ {taxaAtual.toFixed(4)}</p>
           </div>
         )}
-        {state.success && (
-          <div style={{ background: "#f0fdf4", border: "1px solid #86efac", borderRadius: 8, padding: "10px 14px", display: "flex", alignItems: "center", gap: 8, marginBottom: 16 }}>
-            <CheckCircle2 size={16} color={SUCCESS} />
-            <span style={{ fontSize: 13, color: "#15803d", fontWeight: 600 }}>Taxa atualizada com sucesso.</span>
-          </div>
-        )}
-        {state.error && (
-          <div style={{ background: "#fee2e2", border: "1px solid #fca5a5", borderRadius: 8, padding: "10px 14px", fontSize: 13, color: "#dc2626", marginBottom: 16 }}>
-            {state.error}
-          </div>
-        )}
-        <form action={action} style={{ display: "flex", gap: 10, alignItems: "flex-end" }}>
-          <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 4 }}>
-            <label style={{ fontSize: 11, fontWeight: 600, textTransform: "uppercase" as const, color: "#374151", letterSpacing: "0.04em" }}>
-              Nova taxa (R$/USD) *
-            </label>
-            <input
-              type="number"
-              name="taxa"
-              step="0.0001"
-              min="0.01"
-              placeholder="ex: 5.4500"
-              required
-              style={{ padding: "8px 10px", border: `1px solid ${BORDER}`, borderRadius: 6, fontSize: 13 }}
-            />
+        {state.success && <Aviso tipo="sucesso">Taxa atualizada com sucesso.</Aviso>}
+        {state.error && <Aviso>{state.error}</Aviso>}
+        <form action={action} className="flex flex-col gap-2 sm:flex-row sm:items-end">
+          <div className="sm:max-w-xs sm:flex-1">
+            <CampoForm rotulo="Nova taxa (R$/USD)" obrigatorio htmlFor="taxa-cambio">
+              <input id="taxa-cambio" type="number" name="taxa" step="0.0001" min="0.01" placeholder="ex: 5.4500" required className={campoCls} />
+            </CampoForm>
           </div>
           <SaveBtn label="Atualizar" pendingLabel="Salvando..." />
         </form>
         {historico.length > 0 && (
-          <div style={{ marginTop: 16 }}>
-            <button
-              onClick={() => setShowHistory(!showHistory)}
-              style={{ background: "none", border: "none", cursor: "pointer", fontSize: 12, color: "#2074B9", fontWeight: 600 }}
-            >
+          <div>
+            <button type="button" onClick={() => setShowHistory(!showHistory)} aria-expanded={showHistory} className="text-small font-medium text-seibt-blue hover:underline">
               {showHistory ? "Ocultar histórico" : `Ver histórico (${historico.length} registros)`}
             </button>
             {showHistory && (
-              <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 10 }}>
-                <thead>
-                  <tr style={{ background: BG }}>
-                    {["Data", "Taxa (R$/USD)"].map((h) => (
-                      <th key={h} style={{ padding: "8px 12px", textAlign: "left", fontSize: 11, fontWeight: 700, color: "#6b7b8d", textTransform: "uppercase" as const, borderBottom: `1px solid ${BORDER}` }}>{h}</th>
+              <div className="mt-2 max-w-sm overflow-hidden rounded-lg border border-border">
+                <table className="w-full text-body">
+                  <thead><tr><th className={cabecalhoTabela}>Data</th><th className={`${cabecalhoTabela} text-right`}>Taxa (R$/USD)</th></tr></thead>
+                  <tbody>
+                    {historico.map((t) => (
+                      <tr key={t.id} className="border-t border-border/70">
+                        <td className="px-3 py-2 text-small text-muted-foreground">{new Date(t.vigente_desde).toLocaleDateString("pt-BR")}</td>
+                        <td className="px-3 py-2 text-right text-small font-medium tabular-nums text-foreground">R$ {t.taxa.toFixed(4)}</td>
+                      </tr>
                     ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {historico.map((t) => (
-                    <tr key={t.id} style={{ borderBottom: `1px solid ${BORDER}` }}>
-                      <td style={{ padding: "8px 12px", fontSize: 13, color: "#6b7b8d" }}>
-                        {new Date(t.vigente_desde).toLocaleDateString("pt-BR")}
-                      </td>
-                      <td style={{ padding: "8px 12px", fontSize: 13, fontWeight: 600, color: NAV }}>R$ {t.taxa.toFixed(4)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </tbody>
+                </table>
+              </div>
             )}
           </div>
         )}
       </div>
-    </div>
+    </SecaoConfig>
   );
 }
 
@@ -141,46 +98,49 @@ const TIPOS_INATIVIDADE = [
   { value: "mista", label: "Mistas" },
 ] as const;
 
+function CampoDias({ name, rotulo, valor, desabilitado }: { name: string; rotulo: string; valor: number; desabilitado: boolean }) {
+  return (
+    <div className="flex items-center gap-2">
+      <input name={name} aria-label={rotulo} type="number" min={1} max={365} required disabled={desabilitado} defaultValue={valor} className={campoCls.replace("w-full", "w-20")} />
+      <span className="text-small text-muted-foreground">dias</span>
+    </div>
+  );
+}
+
 function InatividadeSection({ prazos, podeEditar, pendente }: { prazos: PrazoInatividade[]; podeEditar: boolean; pendente: boolean }) {
   const [state, action] = useFormState<InatividadeState, FormData>(salvarPrazosInatividade, {});
   const prazoMap = new Map(prazos.map((prazo) => [prazo.tipo, prazo]));
+  const desabilitado = !podeEditar || pendente;
 
   return (
-    <div style={{ background: "#fff", border: `1px solid ${BORDER}`, borderRadius: 10, overflow: "hidden" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "16px 20px", borderBottom: `1px solid ${BORDER}`, background: BG }}>
-        <div style={{ width: 32, height: 32, borderRadius: 8, background: "#FEF3C7", display: "flex", alignItems: "center", justifyContent: "center" }}>
-          <BellRing size={16} color="#D97706" />
+    <SecaoConfig icone={BellRing} titulo="Propostas sem movimentação" descricao="Prazos por tipo; somente o administrador pode alterar">
+      <form action={action} className="flex flex-col gap-4 p-4 sm:p-5">
+        {state.success && <Aviso tipo="sucesso">Prazos atualizados com sucesso.</Aviso>}
+        {state.error && <Aviso>{state.error}</Aviso>}
+        {pendente && <Aviso tipo="alerta">Estes prazos passam a valer depois da atualização do banco de dados do CRM (arquivo 022). Até lá, as propostas usam 7 dias para todos os tipos.</Aviso>}
+        {!podeEditar && <p className="text-small text-muted-foreground">Somente o administrador pode alterar estes prazos.</p>}
+
+        {/* Uma única lista (campos com nome único): vira tabela no computador e blocos no celular. */}
+        <div className="overflow-hidden rounded-lg border border-border">
+          <div className="hidden grid-cols-[minmax(0,1fr)_200px_200px] bg-muted sm:grid" aria-hidden>
+            {["Tipo", "Alertar responsável após", "Alertar administrador após"].map((h) => <span key={h} className={cabecalhoTabela}>{h}</span>)}
+          </div>
+          <ul className="divide-y divide-border/70">
+            {TIPOS_INATIVIDADE.map((tipo) => {
+              const atual = prazoMap.get(tipo.value);
+              return (
+                <li key={tipo.value} className="grid grid-cols-2 gap-x-3 gap-y-2 px-3 py-3 sm:grid-cols-[minmax(0,1fr)_200px_200px] sm:items-center sm:py-2.5">
+                  <p className="col-span-2 text-label text-foreground sm:col-span-1">{tipo.label}</p>
+                  <div><p className="mb-1 text-caption text-muted-foreground sm:hidden">Alertar responsável após</p><CampoDias name={`${tipo.value}_alerta`} rotulo={`${tipo.label}: alertar responsável após`} valor={atual?.dias_alerta ?? 7} desabilitado={desabilitado} /></div>
+                  <div><p className="mb-1 text-caption text-muted-foreground sm:hidden">Alertar administrador após</p><CampoDias name={`${tipo.value}_admin`} rotulo={`${tipo.label}: alertar administrador após`} valor={atual?.dias_escalonamento_admin ?? 15} desabilitado={desabilitado} /></div>
+                </li>
+              );
+            })}
+          </ul>
         </div>
-        <div>
-          <div style={{ fontWeight: 700, fontSize: 14, color: NAV }}>Propostas sem movimentação</div>
-          <div style={{ fontSize: 12, color: "#6b7b8d" }}>Prazos por tipo; somente o administrador pode alterar</div>
-        </div>
-      </div>
-      <form action={action} style={{ padding: 20 }}>
-        {state.success && <div style={{ background: "#f0fdf4", border: "1px solid #86efac", borderRadius: 8, padding: "10px 14px", fontSize: 13, color: "#15803d", fontWeight: 600, marginBottom: 14 }}>Prazos atualizados com sucesso.</div>}
-        {state.error && <div style={{ background: "#fee2e2", border: "1px solid #fca5a5", borderRadius: 8, padding: "10px 14px", fontSize: 13, color: "#dc2626", marginBottom: 14 }}>{state.error}</div>}
-        {pendente && <div style={{ background: "#fffbeb", border: "1px solid #fcd34d", borderRadius: 8, padding: "10px 14px", fontSize: 13, color: "#92400e", marginBottom: 14 }}>Estes prazos passam a valer depois da atualização do banco de dados do CRM (arquivo 022). Até lá, as propostas usam 7 dias para todos os tipos.</div>}
-        {!podeEditar && <div style={{ fontSize: 12, color: "#6b7b8d", marginBottom: 12 }}>Somente o administrador pode alterar estes prazos.</div>}
-        <div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 560 }}>
-            <thead><tr style={{ background: BG }}>{["Tipo", "Alertar responsável após", "Alertar administrador após"].map((h) => <th key={h} style={{ padding: "9px 12px", textAlign: "left", fontSize: 11, fontWeight: 700, color: "#6b7b8d", textTransform: "uppercase" as const, borderBottom: `1px solid ${BORDER}` }}>{h}</th>)}</tr></thead>
-            <tbody>
-              {TIPOS_INATIVIDADE.map((tipo) => {
-                const atual = prazoMap.get(tipo.value);
-                return (
-                  <tr key={tipo.value} style={{ borderBottom: `1px solid ${BORDER}` }}>
-                    <td style={{ padding: "10px 12px", fontSize: 13, fontWeight: 700, color: NAV }}>{tipo.label}</td>
-                    <td style={{ padding: "10px 12px" }}><div style={{ display: "flex", alignItems: "center", gap: 7 }}><input name={`${tipo.value}_alerta`} type="number" min={1} max={365} required disabled={!podeEditar || pendente} defaultValue={atual?.dias_alerta ?? 7} style={{ width: 76, padding: "7px 9px", border: `1px solid ${BORDER}`, borderRadius: 6, fontSize: 13 }} /><span style={{ fontSize: 12, color: "#6b7b8d" }}>dias</span></div></td>
-                    <td style={{ padding: "10px 12px" }}><div style={{ display: "flex", alignItems: "center", gap: 7 }}><input name={`${tipo.value}_admin`} type="number" min={1} max={365} required disabled={!podeEditar || pendente} defaultValue={atual?.dias_escalonamento_admin ?? 15} style={{ width: 76, padding: "7px 9px", border: `1px solid ${BORDER}`, borderRadius: 6, fontSize: 13 }} /><span style={{ fontSize: 12, color: "#6b7b8d" }}>dias</span></div></td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        {podeEditar && !pendente && <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 16 }}><SaveBtn label="Salvar prazos" pendingLabel="Salvando..." /></div>}
+        {podeEditar && !pendente && <div className="flex justify-end"><SaveBtn label="Salvar prazos" pendingLabel="Salvando..." /></div>}
       </form>
-    </div>
+    </SecaoConfig>
   );
 }
 
@@ -210,18 +170,12 @@ export function ConfiguracoesView({
   motivosPendentes: boolean;
 }) {
   return (
-    <div style={{ padding: "24px 16px", maxWidth: 900, margin: "0 auto" }}>
-      <div style={{ marginBottom: 28 }}>
-        <h1 style={{ fontSize: 22, fontWeight: 700, color: NAV, margin: 0 }}>Configurações</h1>
-        <p style={{ fontSize: 13, color: "#6b7b8d", marginTop: 4 }}>Câmbio, prazos de acompanhamento, funil de vendas e motivos padrão.</p>
-      </div>
-
-      <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-        <CambioSection taxaAtual={taxaAtual} historico={historicoCambio} />
-        <InatividadeSection prazos={prazosInatividade} podeEditar={podeEditarPrazos} pendente={prazosPendentes} />
-        <FunilSection funis={funis} etapas={etapas} ehAdmin={ehAdmin} estruturaPendente={funilPendente} />
-        <MotivosSection motivos={motivos} ehAdmin={ehAdmin} estruturaPendente={motivosPendentes} />
-      </div>
+    <div className="mx-auto flex w-full min-w-0 max-w-4xl flex-col gap-5 px-4 py-5 sm:px-6">
+      <CabecalhoPagina titulo="Configurações" descricao="Câmbio, prazos de acompanhamento, funil de vendas e motivos padrão." />
+      <CambioSection taxaAtual={taxaAtual} historico={historicoCambio} />
+      <InatividadeSection prazos={prazosInatividade} podeEditar={podeEditarPrazos} pendente={prazosPendentes} />
+      <FunilSection funis={funis} etapas={etapas} ehAdmin={ehAdmin} estruturaPendente={funilPendente} />
+      <MotivosSection motivos={motivos} ehAdmin={ehAdmin} estruturaPendente={motivosPendentes} />
     </div>
   );
 }

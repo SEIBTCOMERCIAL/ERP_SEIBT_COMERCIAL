@@ -1,14 +1,34 @@
 import { createClient } from "@/lib/supabase/server";
-import { BarChart3, TrendingUp, FileText, Package, DollarSign } from "lucide-react";
 import Link from "next/link";
 import { formatCurrency } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-const NAV = "#2C4F79";
-const BLUE = "#2074B9";
-const BG = "#F8FAFC";
-const BORDER = "#E2E8F0";
+const bloco = "rounded-xl border border-border bg-card p-4 sm:p-5";
+const th = "px-3 py-2 text-left text-caption font-medium text-muted-foreground";
+
+function TabelaResumo({ titulo, rotulo, linhas }: { titulo: string; rotulo: string; linhas: Array<[string, { qtd: number; valor: number }]> }) {
+  return (
+    <section className={bloco} aria-label={titulo}>
+      <h2 className="mb-3 text-label text-foreground">{titulo}</h2>
+      <div className="-mx-4 overflow-x-auto sm:-mx-5">
+        <table className="w-full min-w-[300px] text-body">
+          <thead><tr className="border-b border-border"><th className={`${th} pl-4 sm:pl-5`}>{rotulo}</th><th className={`${th} text-right`}>Qtd</th><th className={`${th} pr-4 text-right sm:pr-5`}>Volume</th></tr></thead>
+          <tbody>
+            {linhas.map(([chave, dados]) => (
+              <tr key={chave} className="border-b border-border/70 last:border-0">
+                <td className="py-2 pl-4 pr-3 text-small sm:pl-5">{chave}</td>
+                <td className="px-3 py-2 text-right font-medium tabular-nums">{dados.qtd}</td>
+                <td className="whitespace-nowrap py-2 pl-3 pr-4 text-right text-small tabular-nums sm:pr-5">{formatCurrency(dados.valor)}</td>
+              </tr>
+            ))}
+            {linhas.length === 0 && <tr><td colSpan={3} className="px-4 py-6 text-center text-small text-muted-foreground">Sem propostas no período.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
 
 export default async function RelatoriosPage() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -91,136 +111,76 @@ export default async function RelatoriosPage() {
   };
 
   return (
-    <div style={{ background: BG, minHeight: "100vh", padding: 24 }}>
-      <div style={{ marginBottom: 24 }}>
-        <h1 style={{ fontSize: 22, fontWeight: 700, color: NAV, margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
-          <BarChart3 size={24} color={NAV} /> Relatórios {hoje.getFullYear()}
-        </h1>
-        <p style={{ fontSize: 14, color: "#6b7b8d", marginTop: 4 }}>Visão consolidada do desempenho comercial.</p>
-      </div>
+    <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-4 px-4 py-5 sm:px-6">
+      <header>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Relatórios {hoje.getFullYear()}</h1>
+        <p className="mt-0.5 text-small text-muted-foreground">Visão consolidada do desempenho comercial (propostas criadas no ano).</p>
+      </header>
 
-      {/* KPIs */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 14, marginBottom: 24 }}>
+      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[
-          { label: "Pipeline Aberto", value: formatCurrency(totalPipeline), Icon: DollarSign, color: BLUE, bg: "#dbeafe" },
-          { label: "Vendido (ano)", value: formatCurrency(totalVendidoAno), Icon: TrendingUp, color: "#16a34a", bg: "#dcfce7" },
-          { label: "Vendido (mês)", value: formatCurrency(totalVendidoMes), Icon: FileText, color: "#d97706", bg: "#fef3c7" },
-          { label: "Taxa de Conversão", value: `${taxaConversao}%`, Icon: Package, color: "#7c3aed", bg: "#f5f3ff" },
-        ].map(({ label, value, Icon, color, bg }) => (
-          <div key={label} style={{ background: "#fff", border: `1px solid ${BORDER}`, borderRadius: 12, padding: "18px 20px", display: "flex", alignItems: "center", gap: 14 }}>
-            <div style={{ width: 44, height: 44, borderRadius: 10, background: bg, display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <Icon size={22} color={color} />
-            </div>
-            <div>
-              <div style={{ fontSize: 22, fontWeight: 800, color: "#1a1a1a" }}>{value}</div>
-              <div style={{ fontSize: 12, color: "#6b7b8d" }}>{label}</div>
-            </div>
+          { label: "Pipeline aberto", value: formatCurrency(totalPipeline) },
+          { label: "Vendido (ano)", value: formatCurrency(totalVendidoAno) },
+          { label: "Vendido (mês)", value: formatCurrency(totalVendidoMes) },
+          { label: "Taxa de conversão", value: `${taxaConversao}%` },
+        ].map(({ label, value }) => (
+          <div key={label} className="rounded-xl border border-border bg-card px-4 py-3">
+            <dt className="text-caption text-muted-foreground">{label}</dt>
+            <dd className="mt-0.5 text-title tabular-nums text-foreground">{value}</dd>
           </div>
         ))}
-      </div>
+      </dl>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 16 }}>
-        {/* Por Status */}
-        <div style={{ background: "#fff", border: `1px solid ${BORDER}`, borderRadius: 12, padding: 20 }}>
-          <div style={{ fontWeight: 700, fontSize: 14, color: NAV, marginBottom: 14 }}>Propostas por Status</div>
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
-            <thead>
-              <tr>
-                {["Status", "Qtd", "Volume"].map((h) => (
-                  <th key={h} style={{ padding: "6px 10px", fontSize: 10, color: "#6b7b8d", textTransform: "uppercase" as const, textAlign: "left", borderBottom: `1px solid ${BORDER}` }}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {Object.entries(byStatus).sort((a, b) => b[1].valor - a[1].valor).map(([status, data]) => (
-                <tr key={status} style={{ borderBottom: `1px solid ${BORDER}` }}>
-                  <td style={{ padding: "8px 10px", fontSize: 12 }}>{STATUS_LABEL[status] ?? status}</td>
-                  <td style={{ padding: "8px 10px", fontSize: 13, fontWeight: 600 }}>{data.qtd}</td>
-                  <td style={{ padding: "8px 10px", fontSize: 12 }}>{formatCurrency(data.valor)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <TabelaResumo titulo="Propostas por situação" rotulo="Situação" linhas={Object.entries(byStatus).sort((a, b) => b[1].valor - a[1].valor).map(([k, v]) => [STATUS_LABEL[k] ?? k, v])} />
+        <TabelaResumo titulo="Propostas por tipo" rotulo="Tipo" linhas={Object.entries(byTipo).sort((a, b) => b[1].valor - a[1].valor).map(([k, v]) => [TIPO_LABEL[k] ?? k, v])} />
 
-        {/* Por Tipo */}
-        <div style={{ background: "#fff", border: `1px solid ${BORDER}`, borderRadius: 12, padding: 20 }}>
-          <div style={{ fontWeight: 700, fontSize: 14, color: NAV, marginBottom: 14 }}>Propostas por Tipo</div>
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
-            <thead>
-              <tr>
-                {["Tipo", "Qtd", "Volume"].map((h) => (
-                  <th key={h} style={{ padding: "6px 10px", fontSize: 10, color: "#6b7b8d", textTransform: "uppercase" as const, textAlign: "left", borderBottom: `1px solid ${BORDER}` }}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {Object.entries(byTipo).sort((a, b) => b[1].valor - a[1].valor).map(([tipo, data]) => (
-                <tr key={tipo} style={{ borderBottom: `1px solid ${BORDER}` }}>
-                  <td style={{ padding: "8px 10px", fontSize: 12 }}>{TIPO_LABEL[tipo] ?? tipo}</td>
-                  <td style={{ padding: "8px 10px", fontSize: 13, fontWeight: 600 }}>{data.qtd}</td>
-                  <td style={{ padding: "8px 10px", fontSize: 12 }}>{formatCurrency(data.valor)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
-        {/* Ranking vendedores */}
-        <div style={{ background: "#fff", border: `1px solid ${BORDER}`, borderRadius: 12, padding: 20 }}>
-          <div style={{ fontWeight: 700, fontSize: 14, color: NAV, marginBottom: 14 }}>Ranking de Vendedores (vendas)</div>
-          {rankVendedor.length === 0 ? (
-            <div style={{ color: "#9ca3af", fontSize: 13, textAlign: "center", padding: 12 }}>Sem vendas no período.</div>
-          ) : (
-            <div>
-              {rankVendedor.map((v, i) => (
-                <div key={v.nome} style={{ display: "flex", alignItems: "center", gap: 12, padding: "8px 0", borderBottom: `1px solid ${BORDER}` }}>
-                  <div style={{
-                    width: 24, height: 24, borderRadius: "50%", fontSize: 12, fontWeight: 700,
-                    display: "flex", alignItems: "center", justifyContent: "center",
-                    background: i === 0 ? "#fef3c7" : i === 1 ? "#f1f5f9" : "#fff4ed",
-                    color: i === 0 ? "#92400e" : "#374151",
-                  }}>
-                    {i + 1}
-                  </div>
-                  <div style={{ flex: 1, fontSize: 13, fontWeight: 600 }}>{v.nome}</div>
-                  <div style={{ textAlign: "right" }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: "#1a1a1a" }}>{formatCurrency(v.valor)}</div>
-                    <div style={{ fontSize: 11, color: "#6b7b8d" }}>{v.vendidas} venda(s)</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-          <div style={{ marginTop: 10, textAlign: "right" }}>
-            <Link href="/metas" style={{ fontSize: 12, color: BLUE, textDecoration: "none", fontWeight: 600 }}>Ver metas completas →</Link>
+        <section className={bloco} aria-label="Ranking de vendedores">
+          <div className="mb-3 flex items-baseline justify-between gap-3">
+            <h2 className="text-label text-foreground">Ranking de vendedores (vendas)</h2>
+            <Link href="/metas" className="text-small text-seibt-blue hover:underline">Ver metas</Link>
           </div>
-        </div>
-
-        {/* Por Estado */}
-        <div style={{ background: "#fff", border: `1px solid ${BORDER}`, borderRadius: 12, padding: 20 }}>
-          <div style={{ fontWeight: 700, fontSize: 14, color: NAV, marginBottom: 14 }}>Distribuição por Estado</div>
-          {rankEstado.length === 0 ? (
-            <div style={{ color: "#9ca3af", fontSize: 13, textAlign: "center", padding: 12 }}>Sem dados no período.</div>
+          {rankVendedor.length === 0 ? (
+            <p className="py-3 text-center text-small text-muted-foreground">Sem vendas no período.</p>
           ) : (
-            rankEstado.map(([estado, qtd]) => {
-              const maxQtd = rankEstado[0]?.[1] ?? 1;
-              return (
-                <div key={estado} style={{ marginBottom: 8 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 3, fontSize: 12 }}>
-                    <span style={{ fontWeight: 600, color: "#374151" }}>{estado}</span>
-                    <span style={{ color: "#6b7b8d" }}>{qtd} venda(s)</span>
-                  </div>
-                  <div style={{ height: 6, background: "#f1f5f9", borderRadius: 3, overflow: "hidden" }}>
-                    <div style={{ height: "100%", width: `${(qtd / maxQtd) * 100}%`, background: BLUE, borderRadius: 3 }} />
-                  </div>
-                </div>
-              );
-            })
+            <ol className="divide-y divide-border/70">
+              {rankVendedor.map((v, i) => (
+                <li key={v.nome} className="flex items-center gap-3 py-2">
+                  <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-caption font-semibold ${i === 0 ? "bg-warning-bg text-warning-text dark:bg-amber-950 dark:text-amber-300" : "bg-muted text-foreground"}`}>{i + 1}</span>
+                  <span className="min-w-0 flex-1 truncate text-body font-medium">{v.nome}</span>
+                  <span className="text-right">
+                    <span className="block text-small font-medium tabular-nums text-foreground">{formatCurrency(v.valor)}</span>
+                    <span className="block text-caption text-muted-foreground">{v.vendidas} {v.vendidas === 1 ? "venda" : "vendas"}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
           )}
-        </div>
+        </section>
+
+        <section className={bloco} aria-label="Distribuição por estado">
+          <h2 className="mb-3 text-label text-foreground">Vendas por estado</h2>
+          {rankEstado.length === 0 ? (
+            <p className="py-3 text-center text-small text-muted-foreground">Sem dados no período.</p>
+          ) : (
+            <ul className="flex flex-col gap-2.5">
+              {rankEstado.map(([estado, qtd]) => {
+                const maxQtd = rankEstado[0]?.[1] ?? 1;
+                return (
+                  <li key={estado}>
+                    <div className="mb-1 flex justify-between text-small">
+                      <span className="font-medium text-foreground">{estado}</span>
+                      <span className="text-muted-foreground">{qtd} {qtd === 1 ? "venda" : "vendas"}</span>
+                    </div>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+                      <div className="h-full rounded-full bg-seibt-navy dark:bg-seibt-blue" style={{ width: `${(qtd / maxQtd) * 100}%` }} />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
       </div>
     </div>
   );

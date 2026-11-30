@@ -1,12 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
-import { Clock, CheckCircle2, AlertCircle, Zap } from "lucide-react";
 import { PrecificacaoFila } from "@/components/propostas/PrecificacaoFila";
 
 export const dynamic = "force-dynamic";
-
-const NAV = "#2C4F79";
-const BG = "#F8FAFC";
-const BORDER = "#E2E8F0";
 
 export default async function PrecificacaoPage() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -25,33 +20,28 @@ export default async function PrecificacaoPage() {
   const pendentes = all.filter((s: { status: string }) => s.status === "pendente");
   const em_analise = all.filter((s: { status: string }) => s.status === "em_analise");
   const respondidas = all.filter((s: { status: string }) => s.status === "respondida");
+  const hoje = new Date().toISOString().slice(0, 10);
 
   return (
-    <div style={{ background: BG, minHeight: "100vh", padding: 24 }}>
-      <div style={{ marginBottom: 24 }}>
-        <h1 style={{ fontSize: 22, fontWeight: 700, color: NAV, margin: 0 }}>Fila de Precificação</h1>
-        <p style={{ fontSize: 14, color: "#6b7b8d", marginTop: 4 }}>Solicitações de preço aguardando análise da engenharia.</p>
-      </div>
+    <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-4 px-4 py-5 sm:px-6">
+      <header>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Fila de precificação</h1>
+        <p className="mt-0.5 text-small text-muted-foreground">Solicitações de preço aguardando análise da engenharia.</p>
+      </header>
 
-      {/* KPIs */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 12, marginBottom: 24 }}>
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
-          { label: "Pendentes", value: pendentes.length, Icon: AlertCircle, color: "#dc2626", bg: "#fee2e2" },
-          { label: "Em Análise", value: em_analise.length, Icon: Clock, color: "#d97706", bg: "#fef3c7" },
-          { label: "Respondidas (hoje)", value: respondidas.filter((s: { respondido_em: string }) => s.respondido_em?.startsWith(new Date().toISOString().slice(0, 10))).length, Icon: CheckCircle2, color: "#16a34a", bg: "#f0fdf4" },
-          { label: "Urgentes", value: all.filter((s: { urgente: boolean; status: string }) => s.urgente && s.status !== "respondida").length, Icon: Zap, color: "#7c3aed", bg: "#f5f3ff" },
-        ].map(({ label, value, Icon, color, bg }) => (
-          <div key={label} style={{ background: "#fff", border: `1px solid ${BORDER}`, borderRadius: 10, padding: "16px 20px", display: "flex", alignItems: "center", gap: 12 }}>
-            <div style={{ width: 40, height: 40, borderRadius: 8, background: bg, display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <Icon size={20} color={color} />
-            </div>
-            <div>
-              <div style={{ fontSize: 24, fontWeight: 700, color: "#1a1a1a" }}>{value}</div>
-              <div style={{ fontSize: 12, color: "#6b7b8d" }}>{label}</div>
-            </div>
+          { label: "Pendentes", value: pendentes.length },
+          { label: "Em análise", value: em_analise.length },
+          { label: "Respondidas hoje", value: respondidas.filter((s: { respondido_em: string }) => s.respondido_em?.startsWith(hoje)).length },
+          { label: "Urgentes em aberto", value: all.filter((s: { urgente: boolean; status: string }) => s.urgente && s.status !== "respondida").length },
+        ].map(({ label, value }) => (
+          <div key={label} className="rounded-xl border border-border bg-card px-4 py-3">
+            <dt className="text-caption text-muted-foreground">{label}</dt>
+            <dd className="mt-0.5 text-title tabular-nums text-foreground">{value}</dd>
           </div>
         ))}
-      </div>
+      </dl>
 
       <PrecificacaoFila solicitacoes={all} />
     </div>

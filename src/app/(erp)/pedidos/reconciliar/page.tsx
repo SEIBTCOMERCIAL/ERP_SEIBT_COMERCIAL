@@ -4,6 +4,7 @@ import { Search, AlertCircle, Check, CheckCircle, ChevronRight } from "lucide-re
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { PropostaTipoBadge } from "@/components/propostas/StatusBadge";
+import { STATUS_LABELS } from "@/lib/propostas/crm";
 import { RegistrarPedidoDEZForm } from "@/components/pedidos/RegistrarPedidoDEZForm";
 
 export const metadata: Metadata = { title: "Confirmar Pedido DEZ" };
@@ -86,52 +87,53 @@ export default async function ReconciliarDEZPage({
   const propostaJaVendida = proposta?.numero_pedido_dez != null;
 
   return (
-    <div className="p-6 flex flex-col gap-5">
+    <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-4 px-4 py-5 sm:px-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[20px] font-bold text-[#1A1A1A] tracking-tight">Confirmar Pedido DEZ</h1>
-          <p className="text-[13px] text-[#6B7B8D] mt-0.5">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Confirmar pedido DEZ</h1>
+          <p className="mt-0.5 text-small text-muted-foreground">
             Vincula o número do pedido DEZ a uma proposta e marca como Vendida — somente Admin
           </p>
         </div>
-        <Link href="/propostas" className="flex items-center gap-1.5 text-[12px] text-[#2074B9] hover:underline">
+        <Link href="/propostas" className="flex items-center gap-1.5 text-caption text-seibt-blue hover:underline">
           <ChevronRight className="h-3 w-3 rotate-180" />
           Voltar às propostas
         </Link>
       </div>
 
-      <div className="grid grid-cols-[1fr_380px] gap-5 items-start">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
         {/* Coluna principal — form */}
-        <div className="bg-white border border-[#E2E8F0] rounded-xl overflow-hidden">
+        <div className="bg-card border border-border rounded-xl overflow-hidden">
           {/* Header do card */}
-          <div className="px-6 py-4 border-b border-[#E2E8F0] flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EFF6FF]">
-              <Check className="h-4 w-4 text-[#2074B9]" />
+          <div className="flex items-center gap-3 border-b border-border px-4 py-3 sm:px-6">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-muted">
+              <Check className="h-4 w-4 text-muted-foreground" />
             </span>
             <div>
-              <p className="text-[14px] font-semibold text-[#1A1A1A]">Confirmar Pedido no ERP</p>
-              <p className="text-[12px] text-[#6B7B8D]">Informe o número do pedido DEZ e o valor real fechado</p>
+              <p className="text-label text-foreground">Confirmar pedido no ERP</p>
+              <p className="text-caption text-muted-foreground">Informe o número do pedido DEZ e o valor real fechado</p>
             </div>
           </div>
 
-          <div className="p-6 flex flex-col gap-5">
+          <div className="flex flex-col gap-5 p-4 sm:p-6">
             {/* Busca por proposta */}
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.07em] text-[#6B7B8D] mb-3">Buscar proposta</p>
+              <label htmlFor="busca-numero" className="mb-1.5 block text-caption font-medium text-muted-foreground">Buscar proposta</label>
               <form method="GET" className="flex gap-2">
                 <div className="relative flex-1">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#B0BAC9]" />
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                   <input
+                    id="busca-numero"
                     name="numero"
                     defaultValue={searchParams.numero}
                     placeholder="Ex: 1124/2026"
-                    className="w-full h-10 rounded-lg border-[1.5px] border-[#E2E8F0] bg-white pl-9 pr-3 text-[13px] text-[#1A1A1A] placeholder:text-[#B0BAC9] outline-none focus:border-[#2074B9] transition-colors font-mono"
+                    className="h-10 w-full rounded-lg border border-border bg-background pl-9 pr-3 font-mono text-body text-foreground outline-none placeholder:text-muted-foreground focus:border-seibt-blue"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="h-10 px-4 bg-[#2C4F79] hover:bg-[#1E3A5F] text-white text-[13px] font-semibold rounded-lg transition-colors"
+                  className="h-10 rounded-lg bg-seibt-navy px-4 text-label text-white hover:bg-seibt-navy-dark"
                 >
                   Buscar
                 </button>
@@ -140,9 +142,9 @@ export default async function ReconciliarDEZPage({
 
             {/* Proposta encontrada */}
             {searchParams.numero && !proposta && (
-              <div className="flex items-center gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3">
-                <AlertCircle className="h-4 w-4 text-red-600 shrink-0" />
-                <p className="text-[13px] text-red-700">
+              <div role="alert" className="flex items-center gap-2.5 rounded-lg border border-red-200 bg-danger-bg px-4 py-3 text-danger-text dark:border-red-900 dark:bg-red-950 dark:text-red-200">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <p className="text-body">
                   Proposta <strong className="font-mono">{searchParams.numero.toUpperCase()}</strong> não encontrada.
                   Verifique o número e tente novamente.
                 </p>
@@ -152,36 +154,36 @@ export default async function ReconciliarDEZPage({
             {proposta && (
               <>
                 {/* Info da proposta */}
-                <div className="rounded-xl border-[1.5px] border-[#16A34A]/40 bg-[#F0FDF4] p-4">
+                <div className="rounded-xl border border-green-200 bg-success-bg p-4 dark:border-green-900 dark:bg-green-950">
                   <div className="flex items-center gap-2 mb-3">
-                    <CheckCircle className="h-4 w-4 text-[#16A34A] shrink-0" />
-                    <p className="text-[12px] font-semibold text-[#16A34A]">Proposta encontrada</p>
+                    <CheckCircle className="h-4 w-4 text-success-text dark:text-green-300 shrink-0" />
+                    <p className="text-label text-success-text dark:text-green-300">Proposta encontrada</p>
                   </div>
-                  <div className="grid grid-cols-2 gap-x-6 gap-y-2.5">
+                  <dl className="grid grid-cols-1 gap-x-6 gap-y-2.5 sm:grid-cols-2">
                     {[
                       { label: "Proposta", value: <span className="font-mono font-bold">{proposta.numero_completo}</span> },
                       { label: "Tipo",     value: <PropostaTipoBadge tipo={proposta.tipo} /> },
                       { label: "Cliente",  value: clienteNome ?? proposta.contato_nome ?? "—" },
                       { label: "Valor",    value: proposta.valor_total != null ? formatCurrency(proposta.valor_total) : "—" },
-                      { label: "Status",   value: <span className="capitalize">{proposta.status.replace("_", " ")}</span> },
+                      { label: "Situação", value: STATUS_LABELS[proposta.status] ?? proposta.status },
                     ].map(({ label, value }) => (
                       <div key={label}>
-                        <p className="text-[10px] font-semibold uppercase tracking-wide text-[#6B7B8D]">{label}</p>
-                        <p className="text-[13px] font-medium text-[#1A1A1A] mt-0.5">{value}</p>
+                        <dt className="text-caption text-muted-foreground">{label}</dt>
+                        <dd className="mt-0.5 text-body font-medium text-foreground">{value}</dd>
                       </div>
                     ))}
-                  </div>
+                  </dl>
                 </div>
 
                 {/* Já tem pedido DEZ */}
                 {propostaJaVendida ? (
-                  <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-                    <AlertCircle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-warning-bg px-4 py-3 text-warning-text dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                     <div>
-                      <p className="text-[13px] font-semibold text-amber-800">
+                      <p className="text-body font-medium">
                         Proposta já vinculada ao pedido DEZ <strong className="font-mono">{proposta.numero_pedido_dez}</strong>
                       </p>
-                      <Link href={`/propostas/${proposta.id}`} className="text-[12px] text-[#2074B9] hover:underline mt-0.5 block">
+                      <Link href={`/propostas/${proposta.id}`} className="mt-0.5 block text-small text-seibt-blue hover:underline">
                         Ver proposta
                       </Link>
                     </div>
@@ -197,10 +199,10 @@ export default async function ReconciliarDEZPage({
 
             {!searchParams.numero && (
               <div className="flex flex-col items-center justify-center py-10 gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0]">
-                  <Search className="h-5 w-5 text-[#B0BAC9]" />
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-border bg-muted">
+                  <Search className="h-5 w-5 text-muted-foreground" />
                 </div>
-                <p className="text-[13px] text-[#6B7B8D] text-center max-w-[260px]">
+                <p className="max-w-[260px] text-center text-small text-muted-foreground">
                   Digite o número da proposta acima para iniciar a confirmação do pedido DEZ.
                 </p>
               </div>
@@ -209,18 +211,18 @@ export default async function ReconciliarDEZPage({
         </div>
 
         {/* Coluna direita — confirmações recentes */}
-        <div className="bg-white border border-[#E2E8F0] rounded-xl overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-[#E2E8F0] flex items-center justify-between">
-            <p className="text-[13px] font-semibold text-[#1A1A1A]">Confirmações Recentes</p>
-            <p className="text-[11px] text-[#6B7B8D]">Últimos 7 dias</p>
+        <div className="bg-card border border-border rounded-xl overflow-hidden">
+          <div className="flex items-center justify-between border-b border-border px-4 py-3 sm:px-5">
+            <h2 className="text-label text-foreground">Confirmações recentes</h2>
+            <p className="text-caption text-muted-foreground">Últimos 7 dias</p>
           </div>
 
           {pedidos.length === 0 ? (
             <div className="px-5 py-8 text-center">
-              <p className="text-[12px] text-[#6B7B8D]">Nenhuma confirmação nos últimos 7 dias</p>
+              <p className="text-caption text-muted-foreground">Nenhuma confirmação nos últimos 7 dias</p>
             </div>
           ) : (
-            <div className="divide-y divide-[#E2E8F0]">
+            <div className="divide-y divide-border/70">
               {pedidos.map((pedido) => {
                 const prop = pedido.proposta_id ? propostas.get(pedido.proposta_id) : null;
                 const clienteName = pedido.cliente_id ? clientes.get(pedido.cliente_id) : null;
@@ -229,38 +231,38 @@ export default async function ReconciliarDEZPage({
                   : null;
 
                 return (
-                  <div key={pedido.id} className="px-5 py-3">
+                  <div key={pedido.id} className="px-4 py-3 sm:px-5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           {prop && (
                             <Link
                               href={`/propostas/${pedido.proposta_id}`}
-                              className="text-[12px] font-bold text-[#16A34A] font-mono hover:underline shrink-0"
+                              className="shrink-0 font-mono text-small font-medium text-seibt-blue hover:underline"
                             >
                               {prop.numero_completo}
                             </Link>
                           )}
-                          <span className="text-[11px] font-mono text-[#6B7B8D]">→ {pedido.numero_dez}</span>
+                          <span className="text-caption font-mono text-muted-foreground">→ {pedido.numero_dez}</span>
                         </div>
                         {clienteName && (
-                          <p className="text-[11px] text-[#6B7B8D] mt-0.5 truncate">{clienteName}</p>
+                          <p className="text-caption text-muted-foreground mt-0.5 truncate">{clienteName}</p>
                         )}
                       </div>
                       <div className="text-right shrink-0">
                         {pedido.valor != null && (
-                          <p className="text-[12px] font-semibold font-mono text-[#1A1A1A]">
+                          <p className="text-caption font-semibold font-mono text-foreground">
                             {formatCurrency(pedido.valor)}
                           </p>
                         )}
                         {valorDiff !== null && (
-                          <p className={`text-[10px] font-mono ${valorDiff === 0 ? "text-[#16A34A]" : Math.abs(valorDiff) < 1000 ? "text-[#D97706]" : "text-[#DC2626]"}`}>
+                          <p className={`text-caption font-mono ${valorDiff === 0 ? "text-success-text dark:text-green-300" : Math.abs(valorDiff) < 1000 ? "text-warning-text dark:text-amber-300" : "text-danger-text dark:text-red-300"}`}>
                             {valorDiff === 0 ? "= valor" : `${valorDiff > 0 ? "+" : ""}${formatCurrency(valorDiff)}`}
                           </p>
                         )}
                       </div>
                     </div>
-                    <p className="text-[10px] text-[#B0BAC9] mt-1">
+                    <p className="mt-1 text-caption text-muted-foreground">
                       {pedido.data_pedido ? formatDate(pedido.data_pedido) : formatDate(pedido.registrado_em)}
                     </p>
                   </div>

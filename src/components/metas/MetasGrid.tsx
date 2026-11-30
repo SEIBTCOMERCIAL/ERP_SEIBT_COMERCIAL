@@ -1,14 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
-import { Target, Edit, Check, X } from "lucide-react";
+import { Target, Pencil } from "lucide-react";
 import { salvarMeta, type MetaFormState } from "@/app/actions/metas";
 import { formatCurrency } from "@/lib/utils";
-
-const NAV = "#2C4F79";
-const BORDER = "#E2E8F0";
-const BG = "#F8FAFC";
+import { Janela } from "@/components/ui/janela";
+import { Aviso } from "@/components/ui/aviso";
+import { EstadoVazio } from "@/components/ui/estado-vazio";
+import { botaoPrimario, botaoSecundario } from "@/components/ui/estilos";
+import { cabecalhoTabela } from "@/components/ui/tabela-base";
+import { CabecalhoPagina, CampoForm, blocoCls, paginaCls } from "@/components/ui/pagina";
 
 const MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 
@@ -38,18 +40,21 @@ interface Props {
   anoAtual: number;
 }
 
+/** Faixas de cor do % da meta (inalteradas): 80% ou mais, 50% a 79%, abaixo de 50%. */
+const faixa = (pct: number) =>
+  pct >= 80
+    ? { texto: "text-success-text dark:text-green-300", fundo: "bg-success-bg dark:bg-green-950", barra: "bg-green-600" }
+    : pct >= 50
+      ? { texto: "text-warning-text dark:text-amber-300", fundo: "bg-warning-bg dark:bg-amber-950", barra: "bg-amber-500" }
+      : { texto: "text-danger-text dark:text-red-300", fundo: "bg-danger-bg dark:bg-red-950", barra: "bg-red-500" };
+
 function SubmitMetaBtn() {
   const { pending } = useFormStatus();
-  return (
-    <button type="submit" disabled={pending} style={{ padding: "8px 18px", background: NAV, color: "#fff", border: "none", borderRadius: 6, fontSize: 13, fontWeight: 600, cursor: "pointer", opacity: pending ? 0.7 : 1 }}>
-      {pending ? "Salvando..." : "Salvar Meta"}
-    </button>
-  );
+  return <button type="submit" disabled={pending} className={botaoPrimario}>{pending ? "Salvando..." : "Salvar meta"}</button>;
 }
 
-function EditarMetaForm({ vendedorId, vendedorNome, meta, mes, ano, onClose }: {
+function EditarMetaForm({ vendedorId, meta, mes, ano, onClose }: {
   vendedorId: string;
-  vendedorNome: string;
   meta: Meta | null;
   mes: number;
   ano: number;
@@ -59,52 +64,39 @@ function EditarMetaForm({ vendedorId, vendedorNome, meta, mes, ano, onClose }: {
 
   if (state.success) {
     return (
-      <div style={{ padding: "12px 16px", background: "#f0fdf4", border: "1px solid #86efac", borderRadius: 8, display: "flex", alignItems: "center", gap: 8 }}>
-        <Check size={16} color="#16a34a" />
-        <span style={{ fontSize: 13, color: "#15803d", fontWeight: 600 }}>Meta salva com sucesso!</span>
-        <button onClick={onClose} style={{ marginLeft: "auto", background: "none", border: "none", cursor: "pointer" }}><X size={16} color="#6b7b8d" /></button>
+      <div className="flex flex-col gap-4 p-5">
+        <Aviso tipo="sucesso">Meta salva com sucesso.</Aviso>
+        <div className="flex justify-end"><button onClick={onClose} className={botaoPrimario}>Fechar</button></div>
       </div>
     );
   }
 
   return (
-    <form action={action} style={{ background: "#fff", border: `1px solid ${BORDER}`, borderRadius: 10, padding: 20 }}>
+    <form action={action} className="flex flex-col gap-4 p-5">
       <input type="hidden" name="usuario_id" value={vendedorId} />
       <input type="hidden" name="mes" value={mes} />
       <input type="hidden" name="ano" value={ano} />
 
-      <div style={{ fontWeight: 700, fontSize: 14, color: NAV, marginBottom: 14 }}>
-        Editar Meta — {vendedorNome} · {MESES[mes - 1]}/{ano}
-      </div>
-
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {[
-          { name: "meta_total_brl", label: "Meta Total", defaultValue: meta?.meta_total_brl },
-          { name: "meta_maquinas_brl", label: "Meta Máquinas", defaultValue: meta?.meta_maquinas_brl },
-          { name: "meta_pecas_brl", label: "Meta Peças", defaultValue: meta?.meta_pecas_brl },
+          { name: "meta_total_brl", label: "Meta total", defaultValue: meta?.meta_total_brl },
+          { name: "meta_maquinas_brl", label: "Meta máquinas", defaultValue: meta?.meta_maquinas_brl },
+          { name: "meta_pecas_brl", label: "Meta peças", defaultValue: meta?.meta_pecas_brl },
         ].map((f) => (
-          <div key={f.name} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <label style={{ fontSize: 11, fontWeight: 600, color: "#374151", textTransform: "uppercase" as const }}>
-              {f.label}
-            </label>
-            <div style={{ display: "flex", border: `1px solid ${state.errors?.[f.name] ? "#dc2626" : BORDER}`, borderRadius: 6, overflow: "hidden" }}>
-              <span style={{ padding: "8px 8px", background: BG, color: "#6b7b8d", fontSize: 12, borderRight: `1px solid ${BORDER}` }}>R$</span>
-              <input
-                type="number" name={f.name} step="0.01" defaultValue={f.defaultValue ?? ""}
-                style={{ flex: 1, padding: "8px 10px", border: "none", outline: "none", fontSize: 13 }}
-              />
+          <CampoForm key={f.name} rotulo={f.label} htmlFor={`meta-${f.name}`}>
+            <div className={`flex h-10 overflow-hidden rounded-lg border bg-background focus-within:border-seibt-blue ${state.errors?.[f.name] ? "border-danger" : "border-border"}`}>
+              <span className="flex items-center border-r border-border bg-muted px-2.5 text-small text-muted-foreground">R$</span>
+              <input id={`meta-${f.name}`} type="number" name={f.name} step="0.01" defaultValue={f.defaultValue ?? ""} className="min-w-0 flex-1 bg-transparent px-3 text-body tabular-nums text-foreground outline-none" />
             </div>
-            {state.errors?.[f.name] && <span style={{ fontSize: 11, color: "#dc2626" }}>{state.errors[f.name]}</span>}
-          </div>
+            {state.errors?.[f.name] && <span className="text-caption text-danger-text dark:text-red-300">{state.errors[f.name]}</span>}
+          </CampoForm>
         ))}
       </div>
 
-      {state.message && <div style={{ fontSize: 12, color: "#dc2626", marginTop: 8 }}>{state.message}</div>}
+      {state.message && <Aviso>{state.message}</Aviso>}
 
-      <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 16 }}>
-        <button type="button" onClick={onClose} style={{ padding: "8px 14px", border: `1px solid ${BORDER}`, borderRadius: 6, background: "#fff", fontSize: 13, cursor: "pointer" }}>
-          Cancelar
-        </button>
+      <div className="flex justify-end gap-2 border-t border-border pt-4">
+        <button type="button" onClick={onClose} className={botaoSecundario}>Cancelar</button>
         <SubmitMetaBtn />
       </div>
     </form>
@@ -114,6 +106,13 @@ function EditarMetaForm({ vendedorId, vendedorNome, meta, mes, ano, onClose }: {
 export function MetasGrid({ metas, vendedores, mesAtual, anoAtual }: Props) {
   const [mesSel, setMesSel] = useState(mesAtual);
   const [editando, setEditando] = useState<string | null>(null);
+  const abas = useRef<HTMLDivElement>(null);
+
+  // No celular as abas rolam de lado: mantém o mês escolhido à vista.
+  useEffect(() => {
+    const aba = abas.current?.querySelector<HTMLElement>("[aria-selected=true]");
+    if (aba && abas.current) abas.current.scrollLeft = aba.offsetLeft - abas.current.clientWidth / 2 + aba.clientWidth / 2;
+  }, [mesSel]);
 
   // totais anuais
   const metaAnualTotal = metas.reduce((a, m) => a + m.meta_total_brl, 0);
@@ -122,185 +121,144 @@ export function MetasGrid({ metas, vendedores, mesAtual, anoAtual }: Props) {
 
   const getMetaVendedor = (userId: string) =>
     metas.find((m) => m.usuario_id === userId && m.mes === mesSel);
+  const vendedorEditando = vendedores.find((v) => v.id === editando);
 
   return (
-    <div style={{ background: BG, minHeight: "100vh", padding: 24 }}>
-      {/* Header */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 20 }}>
-        <div>
-          <h1 style={{ fontSize: 22, fontWeight: 700, color: NAV, margin: 0 }}>Metas {anoAtual}</h1>
-          <p style={{ fontSize: 14, color: "#6b7b8d", marginTop: 4 }}>Acompanhamento de metas por vendedor e período.</p>
-        </div>
-      </div>
+    <div className={paginaCls}>
+      <CabecalhoPagina titulo={`Metas ${anoAtual}`} descricao="Acompanhamento de metas por vendedor e período." />
 
-      {/* Banner anual */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 14, background: NAV, borderRadius: 12, padding: "18px 24px", marginBottom: 24 }}>
+      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[
-          { label: "Meta Anual Total", value: formatCurrency(metaAnualTotal), sub: `Equipe completa · ${anoAtual}` },
-          { label: "Realizado até Ago", value: formatCurrency(realizadoAnualTotal), sub: "Soma de todos os meses" },
-          { label: "% da Meta Anual", value: `${metaAnualPct}%`, sub: `Ritmo: projeção ${formatCurrency(realizadoAnualTotal / Math.max(mesAtual, 1) * 12)}` },
-          { label: "Faltam no Ano", value: formatCurrency(Math.max(metaAnualTotal - realizadoAnualTotal, 0)), sub: `${12 - mesAtual} meses restantes` },
+          { label: "Meta anual total", value: formatCurrency(metaAnualTotal), sub: `Equipe completa · ${anoAtual}` },
+          { label: "Realizado no ano", value: formatCurrency(realizadoAnualTotal), sub: "Soma de todos os meses" },
+          { label: "% da meta anual", value: `${metaAnualPct}%`, sub: `Ritmo: projeção ${formatCurrency(realizadoAnualTotal / Math.max(mesAtual, 1) * 12)}` },
+          { label: "Faltam no ano", value: formatCurrency(Math.max(metaAnualTotal - realizadoAnualTotal, 0)), sub: `${12 - mesAtual} ${12 - mesAtual === 1 ? "mês restante" : "meses restantes"}` },
         ].map((item) => (
-          <div key={item.label}>
-            <div style={{ fontSize: 11, color: "rgba(255,255,255,0.7)", textTransform: "uppercase" as const, letterSpacing: "0.05em", marginBottom: 4 }}>{item.label}</div>
-            <div style={{ fontSize: 24, fontWeight: 800, color: "#fff" }}>{item.value}</div>
-            <div style={{ fontSize: 12, color: "rgba(255,255,255,0.6)", marginTop: 2 }}>{item.sub}</div>
+          <div key={item.label} className={`${blocoCls} px-4 py-3`}>
+            <dt className="text-caption text-muted-foreground">{item.label}</dt>
+            <dd className="mt-0.5 text-title tabular-nums text-foreground">{item.value}</dd>
+            <dd className="text-caption text-muted-foreground">{item.sub}</dd>
           </div>
         ))}
-      </div>
+      </dl>
 
-      {/* Tabs por mês */}
-      <div style={{ display: "flex", gap: 4, background: "#fff", padding: "4px 6px", borderRadius: 8, border: `1px solid ${BORDER}`, marginBottom: 20, overflowX: "auto" as const }}>
+      <div ref={abas} className={`${blocoCls} relative flex gap-1 overflow-x-auto p-1`} role="tablist" aria-label="Mês">
         {MESES.map((m, i) => (
           <button
             key={m}
+            role="tab"
+            aria-selected={mesSel === i + 1}
             onClick={() => setMesSel(i + 1)}
-            style={{
-              padding: "6px 14px", border: "none", background: mesSel === i + 1 ? NAV : "transparent",
-              color: mesSel === i + 1 ? "#fff" : "#6b7b8d",
-              borderRadius: 6, fontSize: 12, fontWeight: mesSel === i + 1 ? 700 : 400,
-              cursor: "pointer", whiteSpace: "nowrap" as const,
-            }}
+            className={`h-8 shrink-0 rounded-lg px-3 text-label ${mesSel === i + 1 ? "bg-seibt-navy text-white dark:bg-seibt-blue" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
           >
             {m}
           </button>
         ))}
       </div>
 
-      {/* Meta cards */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 16, marginBottom: 24 }}>
-        {vendedores.map((v) => {
-          const meta = getMetaVendedor(v.id);
-          const pct = meta && meta.meta_total_brl > 0
-            ? Math.round((meta.realizado_brl / meta.meta_total_brl) * 100)
-            : 0;
-          const pctColor = pct >= 80 ? "#16a34a" : pct >= 50 ? "#d97706" : "#dc2626";
-          const pctBg = pct >= 80 ? "#dcfce7" : pct >= 50 ? "#fef3c7" : "#fee2e2";
+      {vendedores.length === 0 ? (
+        <EstadoVazio icone={Target} titulo="Nenhum vendedor cadastrado" />
+      ) : (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {vendedores.map((v) => {
+            const meta = getMetaVendedor(v.id);
+            const pct = meta && meta.meta_total_brl > 0
+              ? Math.round((meta.realizado_brl / meta.meta_total_brl) * 100)
+              : 0;
+            const cor = faixa(pct);
 
-          return (
-            <div key={v.id} style={{ background: "#fff", border: `1px solid ${BORDER}`, borderRadius: 12, overflow: "hidden" }}>
-              {/* Header */}
-              <div style={{ padding: "14px 16px", display: "flex", alignItems: "center", gap: 10, borderBottom: `1px solid ${BORDER}` }}>
-                <div style={{ width: 36, height: 36, borderRadius: "50%", background: "#eff6ff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 700, color: NAV }}>
-                  {v.nome.split(" ").map((n: string) => n[0]).join("").slice(0, 2).toUpperCase()}
+            return (
+              <article key={v.id} className={`${blocoCls} flex flex-col`}>
+                <div className="flex items-center gap-3 border-b border-border p-4">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-caption font-semibold text-foreground">
+                    {v.nome.split(" ").map((n: string) => n[0]).join("").slice(0, 2).toUpperCase()}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-body font-medium text-foreground">{v.nome}</p>
+                    <p className="text-caption text-muted-foreground">{v.perfil === "vendedor_interno" ? "Vendedor Interno" : "Representante"}</p>
+                  </div>
+                  <span className={`rounded-full px-2.5 py-0.5 text-label tabular-nums ${meta ? `${cor.fundo} ${cor.texto}` : "bg-muted text-muted-foreground"}`}>{meta ? `${pct}%` : "—"}</span>
                 </div>
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: "#1a1a1a" }}>{v.nome}</div>
-                  <div style={{ fontSize: 11, color: "#6b7b8d" }}>{v.perfil === "vendedor_interno" ? "Vendedor Interno" : "Representante"}</div>
+
+                <div className="flex-1 p-4">
+                  {meta ? (
+                    <>
+                      <div className="mb-3 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`Meta de ${v.nome}`}>
+                        <div className={`h-full rounded-full ${cor.barra}`} style={{ width: `${Math.min(pct, 100)}%` }} />
+                      </div>
+                      <div className="mb-3 flex flex-wrap justify-between gap-x-3 gap-y-1 text-small">
+                        <span className="text-muted-foreground">Realizado: <strong className="font-medium text-foreground">{formatCurrency(meta.realizado_brl)}</strong></span>
+                        <span className="text-muted-foreground">Meta: <strong className="font-medium text-foreground">{formatCurrency(meta.meta_total_brl)}</strong></span>
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        {[
+                          { label: "Máquinas", meta: meta.meta_maquinas_brl, real: meta.realizado_maquinas_brl },
+                          { label: "Peças", meta: meta.meta_pecas_brl, real: meta.realizado_pecas_brl },
+                        ].map((cat) => cat.meta ? (
+                          <div key={cat.label} className="flex justify-between gap-3 text-small">
+                            <span className="text-muted-foreground">{cat.label}</span>
+                            <span className="tabular-nums text-foreground">{formatCurrency(cat.real ?? 0)} <span className="text-muted-foreground">/ {formatCurrency(cat.meta)}</span></span>
+                          </div>
+                        ) : null)}
+                      </div>
+                    </>
+                  ) : (
+                    <p className="py-3 text-center text-small text-muted-foreground">Sem meta cadastrada para este período.</p>
+                  )}
                 </div>
-                <span style={{ padding: "4px 10px", borderRadius: 12, background: meta ? pctBg : "#f1f5f9", color: meta ? pctColor : "#6b7b8d", fontSize: 13, fontWeight: 800 }}>
-                  {meta ? `${pct}%` : "—"}
-                </span>
-              </div>
 
-              {/* Body */}
-              <div style={{ padding: "14px 16px" }}>
-                {meta ? (
-                  <>
-                    {/* Barra de progresso */}
-                    <div style={{ height: 8, background: "#f1f5f9", borderRadius: 4, overflow: "hidden", marginBottom: 12 }}>
-                      <div style={{ height: "100%", width: `${Math.min(pct, 100)}%`, background: pctColor, borderRadius: 4, transition: "width 0.4s" }} />
-                    </div>
-                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 12, fontSize: 12 }}>
-                      <span style={{ color: "#6b7b8d" }}>Realizado: <strong style={{ color: "#1a1a1a" }}>{formatCurrency(meta.realizado_brl)}</strong></span>
-                      <span style={{ color: "#6b7b8d" }}>Meta: <strong style={{ color: "#1a1a1a" }}>{formatCurrency(meta.meta_total_brl)}</strong></span>
-                    </div>
-                    {/* Categorias */}
-                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                      {[
-                        { label: "Máquinas", meta: meta.meta_maquinas_brl, real: meta.realizado_maquinas_brl },
-                        { label: "Peças", meta: meta.meta_pecas_brl, real: meta.realizado_pecas_brl },
-                      ].map((cat) => cat.meta ? (
-                        <div key={cat.label} style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
-                          <span style={{ color: "#6b7b8d" }}>{cat.label}</span>
-                          <span style={{ fontWeight: 600, color: "#374151" }}>{formatCurrency(cat.real ?? 0)} <span style={{ fontWeight: 400, color: "#9ca3af" }}>/ {formatCurrency(cat.meta)}</span></span>
-                        </div>
-                      ) : null)}
-                    </div>
-                  </>
-                ) : (
-                  <div style={{ textAlign: "center", color: "#9ca3af", fontSize: 13, padding: "12px 0" }}>Sem meta cadastrada para este período.</div>
-                )}
-              </div>
-
-              {/* Footer */}
-              <div style={{ padding: "10px 16px", borderTop: `1px solid ${BORDER}`, background: BG, display: "flex", justifyContent: "flex-end" }}>
-                {editando === v.id ? null : (
-                  <button
-                    onClick={() => setEditando(v.id)}
-                    style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: NAV, background: "none", border: "none", cursor: "pointer", fontWeight: 600 }}
-                  >
-                    <Edit size={13} /> Editar meta
+                <div className="flex justify-end border-t border-border px-4 py-2.5">
+                  <button onClick={() => setEditando(v.id)} className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-label text-seibt-blue hover:bg-muted">
+                    <Pencil className="h-3.5 w-3.5" aria-hidden /> Editar meta
                   </button>
-                )}
-              </div>
-
-              {editando === v.id && (
-                <div style={{ padding: "0 16px 16px" }}>
-                  <EditarMetaForm
-                    vendedorId={v.id}
-                    vendedorNome={v.nome}
-                    meta={meta ?? null}
-                    mes={mesSel}
-                    ano={anoAtual}
-                    onClose={() => setEditando(null)}
-                  />
                 </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
 
-      {/* Tabela comparativa */}
-      <div style={{ background: "#fff", border: `1px solid ${BORDER}`, borderRadius: 12, padding: 20 }}>
-        <div style={{ fontWeight: 700, fontSize: 15, color: NAV, marginBottom: 14 }}>Comparativo Anual</div>
-        <div style={{ overflowX: "auto" as const }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 700 }}>
-            <thead>
-              <tr style={{ background: BG }}>
-                <th style={{ padding: "8px 12px", textAlign: "left", fontSize: 11, fontWeight: 700, color: "#6b7b8d", textTransform: "uppercase" as const, borderBottom: `1px solid ${BORDER}` }}>Vendedor</th>
-                {MESES.map((m) => (
-                  <th key={m} style={{ padding: "8px 10px", textAlign: "center", fontSize: 11, fontWeight: 700, color: "#6b7b8d", textTransform: "uppercase" as const, borderBottom: `1px solid ${BORDER}` }}>{m}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {vendedores.map((v) => (
-                <tr key={v.id} style={{ borderBottom: `1px solid ${BORDER}` }}>
-                  <td style={{ padding: "10px 12px", fontSize: 13, fontWeight: 600 }}>{v.nome}</td>
-                  {MESES.map((_, idx) => {
-                    const m = metas.find((mt) => mt.usuario_id === v.id && mt.mes === idx + 1);
-                    const pct = m && m.meta_total_brl > 0 ? Math.round((m.realizado_brl / m.meta_total_brl) * 100) : null;
-                    return (
-                      <td key={idx} style={{ padding: "10px 10px", textAlign: "center" }}>
-                        {pct !== null ? (
-                          <span style={{
-                            padding: "2px 8px", borderRadius: 8, fontSize: 11, fontWeight: 700,
-                            background: pct >= 80 ? "#dcfce7" : pct >= 50 ? "#fef3c7" : "#fee2e2",
-                            color: pct >= 80 ? "#15803d" : pct >= 50 ? "#92400e" : "#dc2626",
-                          }}>
-                            {pct}%
-                          </span>
-                        ) : (
-                          <span style={{ fontSize: 11, color: "#d1d5db" }}>—</span>
-                        )}
-                      </td>
-                    );
-                  })}
+      {vendedores.length > 0 && (
+        <section className={blocoCls} aria-label="Comparativo anual">
+          <h2 className="px-4 py-3 text-label text-foreground sm:px-5">Comparativo anual</h2>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] text-body">
+              <thead>
+                <tr>
+                  <th className={`${cabecalhoTabela} sticky left-0 pl-4 sm:pl-5`}>Vendedor</th>
+                  {MESES.map((m) => <th key={m} className={`${cabecalhoTabela} text-center`}>{m}</th>)}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+              </thead>
+              <tbody>
+                {vendedores.map((v) => (
+                  <tr key={v.id} className="border-t border-border/70">
+                    <td className="sticky left-0 whitespace-nowrap bg-card py-2.5 pl-4 pr-3 font-medium sm:pl-5">{v.nome}</td>
+                    {MESES.map((_, idx) => {
+                      const m = metas.find((mt) => mt.usuario_id === v.id && mt.mes === idx + 1);
+                      const pct = m && m.meta_total_brl > 0 ? Math.round((m.realizado_brl / m.meta_total_brl) * 100) : null;
+                      const cor = pct !== null ? faixa(pct) : null;
+                      return (
+                        <td key={idx} className="px-2 py-2.5 text-center">
+                          {pct !== null && cor ? (
+                            <span className={`rounded-md px-1.5 py-0.5 text-caption font-medium tabular-nums ${cor.fundo} ${cor.texto}`}>{pct}%</span>
+                          ) : (
+                            <span className="text-caption text-muted-foreground">—</span>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
-      {/* Target icon for empty state */}
-      {vendedores.length === 0 && (
-        <div style={{ textAlign: "center", padding: 40, color: "#6b7b8d" }}>
-          <Target size={40} color="#d1d5db" style={{ marginBottom: 12 }} />
-          <div>Nenhum vendedor cadastrado.</div>
-        </div>
+      {editando && vendedorEditando && (
+        <Janela titulo={`Editar meta — ${vendedorEditando.nome} · ${MESES[mesSel - 1]}/${anoAtual}`} aoFechar={() => setEditando(null)} largura="max-w-xl">
+          <EditarMetaForm vendedorId={vendedorEditando.id} meta={getMetaVendedor(vendedorEditando.id) ?? null} mes={mesSel} ano={anoAtual} onClose={() => setEditando(null)} />
+        </Janela>
       )}
     </div>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import Link from "next/link";
 import { Bell, X } from "lucide-react";
 
 interface Notificacao {
@@ -33,8 +34,12 @@ export function NotificationBell() {
     function handler(e: MouseEvent) {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     }
+    function tecla(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
     document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
+    document.addEventListener("keydown", tecla);
+    return () => { document.removeEventListener("mousedown", handler); document.removeEventListener("keydown", tecla); };
   }, []);
 
   async function marcarLida(id: string) {
@@ -44,150 +49,62 @@ export function NotificationBell() {
   }
 
   return (
-    <div ref={ref} style={{ position: "relative" }}>
+    <div ref={ref} className="relative">
       <button
         onClick={() => setOpen(!open)}
-        style={{
-          width: 36,
-          height: 36,
-          border: "none",
-          background: "none",
-          borderRadius: 8,
-          cursor: "pointer",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          position: "relative",
-        }}
+        aria-expanded={open}
+        aria-label={naoLidas > 0 ? `Notificações (${naoLidas} não lidas)` : "Notificações"}
         title="Notificações"
+        className="relative flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
       >
-        <Bell size={18} color="#374151" />
+        <Bell className="h-[18px] w-[18px]" aria-hidden />
         {naoLidas > 0 && (
-          <span
-            style={{
-              position: "absolute",
-              top: 4,
-              right: 4,
-              minWidth: 16,
-              height: 16,
-              background: "#dc2626",
-              borderRadius: 8,
-              fontSize: 10,
-              fontWeight: 700,
-              color: "#fff",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              padding: "0 3px",
-            }}
-          >
+          <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold leading-none text-white" aria-hidden>
             {naoLidas > 9 ? "9+" : naoLidas}
           </span>
         )}
       </button>
 
       {open && (
-        <div
-          style={{
-            position: "absolute",
-            right: 0,
-            top: "calc(100% + 8px)",
-            width: 360,
-            background: "#fff",
-            border: "1px solid #E2E8F0",
-            borderRadius: 10,
-            boxShadow: "0 8px 32px rgba(0,0,0,0.12)",
-            zIndex: 1000,
-          }}
-        >
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              padding: "14px 16px",
-              borderBottom: "1px solid #E2E8F0",
-            }}
-          >
-            <span style={{ fontWeight: 700, fontSize: 14, color: "#2C4F79" }}>
-              Notificações{naoLidas > 0 ? ` (${naoLidas})` : ""}
-            </span>
-            <button onClick={() => setOpen(false)} style={{ background: "none", border: "none", cursor: "pointer", lineHeight: 0 }}>
-              <X size={15} color="#9ca3af" />
-            </button>
+        <div className="fixed inset-x-2 top-14 z-[60] rounded-xl border border-border bg-card shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-[calc(100%+8px)] sm:w-[360px]">
+          <div className="flex items-center justify-between border-b border-border px-4 py-3">
+            <span className="text-label text-foreground">Notificações{naoLidas > 0 ? ` (${naoLidas})` : ""}</span>
+            <button onClick={() => setOpen(false)} aria-label="Fechar" className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>
           </div>
 
-          <div style={{ maxHeight: 420, overflow: "auto" }}>
+          <div className="max-h-[60vh] overflow-y-auto sm:max-h-[420px]">
             {notificacoes.length === 0 ? (
-              <div style={{ padding: 32, textAlign: "center", fontSize: 13, color: "#9ca3af" }}>
-                Nenhuma notificação
-              </div>
+              <p className="px-4 py-8 text-center text-small text-muted-foreground">Nenhuma notificação</p>
             ) : (
-              notificacoes.map((n) => (
-                <div
-                  key={n.id}
-                  onClick={() => {
-                    marcarLida(n.id);
-                    if (n.link) window.location.href = n.link;
-                    else setOpen(false);
-                  }}
-                  style={{
-                    padding: "12px 16px",
-                    borderBottom: "1px solid #E2E8F0",
-                    cursor: "pointer",
-                    background: n.lida ? "#fff" : "#f0f7ff",
-                    display: "flex",
-                    gap: 10,
-                    alignItems: "flex-start",
-                  }}
-                >
-                  <div
-                    style={{
-                      width: 8,
-                      height: 8,
-                      borderRadius: "50%",
-                      background: n.lida ? "transparent" : "#2074B9",
-                      marginTop: 5,
-                      flexShrink: 0,
-                    }}
-                  />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div
-                      style={{
-                        fontSize: 13,
-                        fontWeight: n.lida ? 400 : 700,
-                        color: "#1a1a1a",
-                        marginBottom: 2,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap" as const,
+              <ul className="divide-y divide-border/70">
+                {notificacoes.map((n) => (
+                  <li key={n.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        marcarLida(n.id);
+                        if (n.link) window.location.href = n.link;
+                        else setOpen(false);
                       }}
+                      className={`flex w-full items-start gap-2.5 px-4 py-3 text-left hover:bg-muted/50 ${n.lida ? "" : "bg-seibt-blue/5"}`}
                     >
-                      {n.titulo}
-                    </div>
-                    {n.corpo && (
-                      <div style={{ fontSize: 12, color: "#6b7b8d", marginBottom: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" as const }}>
-                        {n.corpo}
-                      </div>
-                    )}
-                    <div style={{ fontSize: 11, color: "#9ca3af" }}>
-                      {new Date(n.criado_em).toLocaleDateString("pt-BR", {
-                        day: "2-digit",
-                        month: "short",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </div>
-                  </div>
-                </div>
-              ))
+                      <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.lida ? "bg-transparent" : "bg-seibt-blue"}`} aria-hidden />
+                      <span className="min-w-0 flex-1">
+                        <span className={`block truncate text-body text-foreground ${n.lida ? "" : "font-semibold"}`}>{n.titulo}</span>
+                        {n.corpo && <span className="block truncate text-small text-muted-foreground">{n.corpo}</span>}
+                        <span className="block text-caption text-muted-foreground">
+                          {new Date(n.criado_em).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" })}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
 
-          <div style={{ padding: "10px 16px", borderTop: "1px solid #E2E8F0", textAlign: "center" }}>
-            <a href="/notificacoes" style={{ fontSize: 12, color: "#2074B9", fontWeight: 600, textDecoration: "none" }}>
-              Ver todas as notificações
-            </a>
+          <div className="border-t border-border px-4 py-2.5 text-center">
+            <Link href="/notificacoes" onClick={() => setOpen(false)} className="text-small font-medium text-seibt-blue hover:underline">Ver todas as notificações</Link>
           </div>
         </div>
       )}

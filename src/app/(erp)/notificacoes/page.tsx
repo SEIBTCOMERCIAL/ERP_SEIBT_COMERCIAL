@@ -1,11 +1,11 @@
+import Link from "next/link";
+import { Bell } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { marcarTodasLidas } from "@/app/actions/notificacoes";
+import { EstadoVazio } from "@/components/ui/estado-vazio";
+import { botaoSecundario } from "@/components/ui/estilos";
 
 export const dynamic = "force-dynamic";
-
-const NAV = "#2C4F79";
-const BORDER = "#E2E8F0";
-const BG = "#F8FAFC";
 
 const TIPO_LABELS: Record<string, string> = {
   proposta: "Proposta",
@@ -14,6 +14,16 @@ const TIPO_LABELS: Record<string, string> = {
   meta: "Meta",
   frete: "Frete",
 };
+
+interface Notificacao {
+  id: string;
+  tipo: string;
+  titulo: string;
+  corpo: string | null;
+  lida: boolean;
+  link: string | null;
+  criado_em: string;
+}
 
 export default async function NotificacoesPage() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -27,82 +37,48 @@ export default async function NotificacoesPage() {
     .order("criado_em", { ascending: false })
     .limit(100);
 
-  const rows = notificacoes ?? [];
-  const naoLidas = rows.filter((n: { lida: boolean }) => !n.lida).length;
+  const rows = (notificacoes ?? []) as Notificacao[];
+  const naoLidas = rows.filter((n) => !n.lida).length;
 
   return (
-    <div style={{ padding: 24, maxWidth: 800, margin: "0 auto" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
+    <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-4 px-4 py-5 sm:px-6">
+      <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 style={{ fontSize: 22, fontWeight: 700, color: NAV, margin: 0 }}>Notificações</h1>
-          <p style={{ fontSize: 13, color: "#6b7b8d", marginTop: 4 }}>
-            {naoLidas > 0 ? `${naoLidas} não lida${naoLidas !== 1 ? "s" : ""}` : "Tudo lido"} · {rows.length} total
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Notificações</h1>
+          <p className="mt-0.5 text-small text-muted-foreground">
+            {naoLidas > 0 ? `${naoLidas} ${naoLidas === 1 ? "não lida" : "não lidas"}` : "Tudo lido"} · {rows.length} no total
           </p>
         </div>
         {naoLidas > 0 && (
           <form action={marcarTodasLidas}>
-            <button
-              type="submit"
-              style={{ padding: "8px 16px", border: `1px solid ${BORDER}`, borderRadius: 8, background: "#fff", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
-            >
-              Marcar todas como lidas
-            </button>
+            <button type="submit" className={botaoSecundario}>Marcar todas como lidas</button>
           </form>
         )}
-      </div>
+      </header>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        {rows.map((n: {
-          id: string;
-          tipo: string;
-          titulo: string;
-          corpo: string | null;
-          lida: boolean;
-          link: string | null;
-          criado_em: string;
-        }) => (
-          <div
-            key={n.id}
-            style={{
-              background: n.lida ? "#fff" : "#f0f7ff",
-              border: `1px solid ${n.lida ? BORDER : "#bfdbfe"}`,
-              borderRadius: 10,
-              padding: "16px 20px",
-              display: "flex",
-              gap: 14,
-              alignItems: "flex-start",
-            }}
-          >
-            <div style={{ width: 8, height: 8, borderRadius: "50%", background: n.lida ? "#d1d5db" : "#2074B9", marginTop: 5, flexShrink: 0 }} />
-            <div style={{ flex: 1 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-                <span style={{ fontSize: 13, fontWeight: n.lida ? 500 : 700, color: "#1a1a1a" }}>{n.titulo}</span>
-                {n.tipo && (
-                  <span style={{ padding: "2px 8px", borderRadius: 12, fontSize: 10, fontWeight: 700, background: BG, border: `1px solid ${BORDER}`, color: "#6b7b8d" }}>
-                    {TIPO_LABELS[n.tipo] ?? n.tipo}
-                  </span>
-                )}
+      {rows.length === 0 ? (
+        <EstadoVazio icone={Bell} titulo="Nenhuma notificação recebida" />
+      ) : (
+        <ul className="divide-y divide-border/70 overflow-hidden rounded-xl border border-border bg-card">
+          {rows.map((n) => (
+            <li key={n.id} className={`flex items-start gap-3 px-4 py-3 sm:px-5 ${n.lida ? "" : "bg-seibt-blue/5"}`}>
+              <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.lida ? "bg-border" : "bg-seibt-blue"}`} aria-hidden />
+              <div className="min-w-0 flex-1">
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span className={`text-body text-foreground ${n.lida ? "" : "font-semibold"}`}>{n.titulo}</span>
+                  {n.tipo && <span className="rounded-md bg-muted px-1.5 py-0.5 text-caption text-muted-foreground">{TIPO_LABELS[n.tipo] ?? n.tipo}</span>}
+                  {!n.lida && <span className="sr-only">(não lida)</span>}
+                </p>
+                {n.corpo && <p className="mt-0.5 text-small text-muted-foreground">{n.corpo}</p>}
+                <p className="mt-1 flex flex-wrap items-center gap-3 text-caption text-muted-foreground">
+                  <span>{new Date(n.criado_em).toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" })}</span>
+                  {n.link && <Link href={n.link} className="text-small font-medium text-seibt-blue hover:underline">Abrir</Link>}
+                </p>
               </div>
-              {n.corpo && <div style={{ fontSize: 13, color: "#6b7b8d", marginBottom: 6 }}>{n.corpo}</div>}
-              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                <span style={{ fontSize: 11, color: "#9ca3af" }}>
-                  {new Date(n.criado_em).toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}
-                </span>
-                {n.link && (
-                  <a href={n.link} style={{ fontSize: 12, color: "#2074B9", fontWeight: 600, textDecoration: "none" }}>
-                    Ver →
-                  </a>
-                )}
-              </div>
-            </div>
-          </div>
-        ))}
-        {rows.length === 0 && (
-          <div style={{ padding: 60, textAlign: "center", fontSize: 14, color: "#9ca3af" }}>
-            Nenhuma notificação recebida.
-          </div>
-        )}
-      </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

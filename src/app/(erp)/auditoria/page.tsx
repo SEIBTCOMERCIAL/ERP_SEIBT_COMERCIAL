@@ -1,4 +1,8 @@
+import { Lock } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { EstadoVazio } from "@/components/ui/estado-vazio";
+import { Marcador, type TomMarcador } from "@/components/ui/marcador";
+import { cabecalhoTabela, linhaTabela } from "@/components/ui/tabela-base";
 
 export const dynamic = "force-dynamic";
 
@@ -13,9 +17,6 @@ interface AuditLog {
   criado_em: string;
 }
 
-const NAV = "#2C4F79";
-const BORDER = "#E2E8F0";
-const BG = "#F8FAFC";
 
 const ACAO_LABELS: Record<string, string> = {
   criar_usuario: "Criar usuário",
@@ -35,12 +36,17 @@ function acaoLabel(acao: string) {
   return ACAO_LABELS[acao] ?? acao.replace(/_/g, " ");
 }
 
-function acaoCor(acao: string) {
-  if (acao.startsWith("criar") || acao.startsWith("ativar")) return { bg: "#dcfce7", color: "#15803d" };
-  if (acao.startsWith("deletar") || acao.startsWith("desativar") || acao.startsWith("arquivar")) return { bg: "#fee2e2", color: "#dc2626" };
-  if (acao.startsWith("editar") || acao.startsWith("atualizar") || acao.startsWith("redefinir")) return { bg: "#fef3c7", color: "#d97706" };
-  return { bg: "#f3f4f6", color: "#6b7b8d" };
+function acaoTom(acao: string): TomMarcador {
+  if (acao.startsWith("criar") || acao.startsWith("ativar")) return "positivo";
+  if (acao.startsWith("deletar") || acao.startsWith("desativar") || acao.startsWith("arquivar")) return "negativo";
+  if (acao.startsWith("editar") || acao.startsWith("atualizar") || acao.startsWith("redefinir")) return "atencao";
+  return "neutro";
 }
+
+const dataHora = (iso: string) => ({
+  data: new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "2-digit", timeZone: "America/Sao_Paulo" }),
+  hora: new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }),
+});
 
 export default async function AuditoriaPage() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -54,11 +60,7 @@ export default async function AuditoriaPage() {
     .single();
 
   if (!perfil || (perfil.perfil !== "admin" && !perfil.pode_configurar)) {
-    return (
-      <div style={{ padding: 40, textAlign: "center", color: "#6b7b8d", fontSize: 14 }}>
-        Acesso restrito a administradores.
-      </div>
-    );
+    return <div className="p-4 sm:p-6"><EstadoVazio icone={Lock} titulo="Acesso restrito a administradores" /></div>;
   }
 
   const { data: logs } = await supabase
@@ -70,63 +72,53 @@ export default async function AuditoriaPage() {
   const rows: AuditLog[] = logs ?? [];
 
   return (
-    <div style={{ padding: 24, maxWidth: 1100, margin: "0 auto" }}>
-      <div style={{ marginBottom: 24 }}>
-        <h1 style={{ fontSize: 22, fontWeight: 700, color: NAV, margin: 0 }}>Auditoria</h1>
-        <p style={{ fontSize: 13, color: "#6b7b8d", marginTop: 4 }}>
-          {rows.length} registro{rows.length !== 1 ? "s" : ""} · Últimas 200 ações
-        </p>
-      </div>
+    <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-4 px-4 py-5 sm:px-6">
+      <header>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Auditoria</h1>
+        <p className="mt-0.5 text-small text-muted-foreground">{rows.length} {rows.length === 1 ? "registro" : "registros"} · últimas 200 ações</p>
+      </header>
 
-      <div style={{ background: "#fff", border: `1px solid ${BORDER}`, borderRadius: 10, overflow: "hidden" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
-          <thead>
-            <tr style={{ background: BG, borderBottom: `1px solid ${BORDER}` }}>
-              {["Data/Hora", "Usuário", "Ação", "Entidade", "Referência"].map((h) => (
-                <th key={h} style={{ padding: "10px 14px", textAlign: "left", fontSize: 11, fontWeight: 700, color: "#6b7b8d", textTransform: "uppercase" as const, letterSpacing: "0.04em" }}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((log, i) => {
-              const cor = acaoCor(log.acao);
+      {rows.length === 0 ? (
+        <EstadoVazio titulo="Nenhum registro de auditoria" />
+      ) : (
+        <>
+          <ul className="divide-y divide-border/70 rounded-xl border border-border bg-card md:hidden">
+            {rows.map((log) => {
+              const { data, hora } = dataHora(log.criado_em);
               return (
-                <tr key={log.id} style={{ borderBottom: i < rows.length - 1 ? `1px solid ${BORDER}` : "none" }}>
-                  <td style={{ padding: "10px 14px", fontSize: 12, color: "#6b7b8d", whiteSpace: "nowrap" as const }}>
-                    {new Date(log.criado_em).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "2-digit" })}
-                    {" "}
-                    <span style={{ color: "#9ca3af" }}>
-                      {new Date(log.criado_em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
-                    </span>
-                  </td>
-                  <td style={{ padding: "10px 14px", fontSize: 13, fontWeight: 600, color: "#1a1a1a" }}>
-                    {log.usuario_nome ?? <span style={{ color: "#9ca3af" }}>Sistema</span>}
-                  </td>
-                  <td style={{ padding: "10px 14px" }}>
-                    <span style={{ padding: "3px 10px", borderRadius: 20, fontSize: 11, fontWeight: 700, background: cor.bg, color: cor.color }}>
-                      {acaoLabel(log.acao)}
-                    </span>
-                  </td>
-                  <td style={{ padding: "10px 14px", fontSize: 12, color: "#6b7b8d" }}>
-                    {log.entidade}
-                    {log.entidade_id && <span style={{ color: "#9ca3af" }}> · {log.entidade_id.slice(0, 8)}</span>}
-                  </td>
-                  <td style={{ padding: "10px 14px", fontSize: 13, color: "#374151", maxWidth: 280 }}>
-                    {log.entidade_referencia ?? <span style={{ color: "#9ca3af" }}>—</span>}
-                  </td>
-                </tr>
+                <li key={log.id} className="flex flex-col gap-1 p-3">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <Marcador tom={acaoTom(log.acao)}><span className="text-small text-foreground">{acaoLabel(log.acao)}</span></Marcador>
+                    <span className="shrink-0 text-caption text-muted-foreground">{data} {hora}</span>
+                  </div>
+                  <p className="text-small text-foreground">{log.usuario_nome ?? <span className="text-muted-foreground">Sistema</span>}</p>
+                  <p className="truncate text-caption text-muted-foreground">{log.entidade}{log.entidade_referencia ? ` · ${log.entidade_referencia}` : ""}</p>
+                </li>
               );
             })}
-            {rows.length === 0 && (
-              <tr>
-                <td colSpan={5} style={{ padding: 40, textAlign: "center", fontSize: 13, color: "#9ca3af" }}>
-                  Nenhum log registrado.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+          </ul>
+
+          <div className="hidden overflow-x-auto rounded-xl border border-border bg-card md:block">
+            <table className="w-full min-w-[760px] text-body">
+              <thead><tr>{["Data/hora", "Usuário", "Ação", "Entidade", "Referência"].map((h) => <th key={h} className={cabecalhoTabela}>{h}</th>)}</tr></thead>
+              <tbody>
+                {rows.map((log) => {
+                  const { data, hora } = dataHora(log.criado_em);
+                  return (
+                    <tr key={log.id} className={linhaTabela}>
+                      <td className="whitespace-nowrap px-3 py-2.5 text-small text-muted-foreground">{data} <span className="text-caption">{hora}</span></td>
+                      <td className="px-3 py-2.5 font-medium text-foreground">{log.usuario_nome ?? <span className="font-normal text-muted-foreground">Sistema</span>}</td>
+                      <td className="px-3 py-2.5"><Marcador tom={acaoTom(log.acao)}><span className="text-small text-foreground">{acaoLabel(log.acao)}</span></Marcador></td>
+                      <td className="px-3 py-2.5 text-small text-muted-foreground">{log.entidade}{log.entidade_id && <span className="font-mono text-caption"> · {log.entidade_id.slice(0, 8)}</span>}</td>
+                      <td className="max-w-[18rem] truncate px-3 py-2.5 text-small text-foreground">{log.entidade_referencia ?? <span className="text-muted-foreground">—</span>}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
     </div>
   );
 }

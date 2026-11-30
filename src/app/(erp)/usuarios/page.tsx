@@ -1,3 +1,5 @@
+import { Lock } from "lucide-react";
+import { EstadoVazio } from "@/components/ui/estado-vazio";
 import { createClient } from "@/lib/supabase/server";
 import { UsuariosView } from "@/components/usuarios/UsuariosView";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -18,11 +20,7 @@ export default async function UsuariosPage() {
     .single();
 
   if (!perfil || (perfil.perfil !== "admin" && !perfil.pode_configurar)) {
-    return (
-      <div style={{ padding: 40, textAlign: "center", color: "#6b7b8d", fontSize: 14 }}>
-        Acesso restrito a administradores.
-      </div>
-    );
+    return <div className="p-4 sm:p-6"><EstadoVazio icone={Lock} titulo="Acesso restrito a administradores" /></div>;
   }
 
   void admin; // admin client available for future server actions

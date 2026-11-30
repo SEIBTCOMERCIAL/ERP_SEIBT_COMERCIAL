@@ -3,7 +3,7 @@
 import { useState, useTransition, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useFormState, useFormStatus } from "react-dom";
-import { ArrowDown, ArrowUp, Edit2, GitBranch, ListChecks, Plus, ToggleLeft, ToggleRight, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Pencil, GitBranch, ListChecks, Plus, Power, Trash2 } from "lucide-react";
 import {
   alternarMotivo,
   atualizarEtapaFunil,
@@ -20,10 +20,12 @@ import {
 } from "@/app/actions/configuracoes";
 import { CATEGORIAS_MOTIVO, TIPOS_ETAPA } from "@/lib/propostas/crm";
 import { useConfirmar } from "@/components/ui/confirmar";
-
-const NAV = "#2C4F79";
-const BORDER = "#E2E8F0";
-const BG = "#F8FAFC";
+import { Janela } from "@/components/ui/janela";
+import { Aviso } from "@/components/ui/aviso";
+import { Marcador } from "@/components/ui/marcador";
+import { botaoPrimario, botaoSecundario, campoCls } from "@/components/ui/estilos";
+import { CampoForm } from "@/components/ui/pagina";
+import { SecaoConfig, botaoMini } from "./secao";
 
 export interface FunilConfig { id: string; nome: string }
 export interface EtapaConfig {
@@ -32,44 +34,18 @@ export interface EtapaConfig {
 }
 export interface MotivoConfig { id: string; categoria: string; codigo: string; nome: string; ordem: number; ativo: boolean }
 
-const rotuloCampo = { fontSize: 11, fontWeight: 600, textTransform: "uppercase" as const, color: "#374151" };
-const entrada = { padding: "8px 10px", border: `1px solid ${BORDER}`, borderRadius: 6, fontSize: 13 };
-const botaoMini = { padding: "5px 8px", border: `1px solid ${BORDER}`, borderRadius: 6, background: "#fff", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12 };
+const erroTexto = "text-caption text-danger-text dark:text-red-300";
 
 function Salvar({ label, pendente }: { label: string; pendente: string }) {
   const { pending } = useFormStatus();
-  return (
-    <button type="submit" disabled={pending} style={{ padding: "9px 18px", background: NAV, color: "#fff", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: pending ? "not-allowed" : "pointer", opacity: pending ? 0.7 : 1 }}>
-      {pending ? pendente : label}
-    </button>
-  );
+  return <button type="submit" disabled={pending} className={botaoPrimario}>{pending ? pendente : label}</button>;
 }
 
-function Cabecalho({ icone, titulo, subtitulo, acao }: { icone: React.ReactNode; titulo: string; subtitulo: string; acao?: React.ReactNode }) {
+function Rodape({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10, padding: "16px 20px", borderBottom: `1px solid ${BORDER}`, background: BG }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <div style={{ width: 32, height: 32, borderRadius: 8, background: `${NAV}18`, display: "flex", alignItems: "center", justifyContent: "center" }}>{icone}</div>
-        <div>
-          <div style={{ fontWeight: 700, fontSize: 14, color: NAV }}>{titulo}</div>
-          <div style={{ fontSize: 12, color: "#6b7b8d" }}>{subtitulo}</div>
-        </div>
-      </div>
-      {acao}
-    </div>
-  );
-}
-
-function Janela({ titulo, onClose, children }: { titulo: string; onClose: () => void; children: React.ReactNode }) {
-  return (
-    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: 12 }}>
-      <div style={{ background: "#fff", borderRadius: 12, width: "100%", maxWidth: 440, maxHeight: "92vh", overflowY: "auto", boxShadow: "0 20px 60px rgba(0,0,0,0.2)" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "18px 20px 0" }}>
-          <h2 style={{ fontSize: 15, fontWeight: 700, color: NAV, margin: 0 }}>{titulo}</h2>
-          <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer" }} aria-label="Fechar"><X size={18} color="#6b7b8d" /></button>
-        </div>
-        {children}
-      </div>
+    <div className="flex justify-end gap-2 border-t border-border pt-4">
+      <button type="button" onClick={onClose} className={botaoSecundario}>Cancelar</button>
+      {children}
     </div>
   );
 }
@@ -79,25 +55,22 @@ function CamposEtapa({ etapa }: { etapa?: EtapaConfig }) {
   const ajuda = TIPOS_ETAPA.find((t) => t.value === tipo)?.ajuda;
   return (
     <>
-      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-        <label style={rotuloCampo}>Nome *</label>
-        <input type="text" name="nome" required defaultValue={etapa?.nome} placeholder="ex: Proposta enviada" style={entrada} />
-      </div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr", gap: 10 }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <label style={rotuloCampo}>Cor</label>
-          <input type="color" name="cor" defaultValue={etapa?.cor ?? "#2074B9"} style={{ padding: 2, border: `1px solid ${BORDER}`, borderRadius: 6, height: 36, cursor: "pointer", width: "100%" }} />
-        </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <label style={rotuloCampo}>Tipo da etapa</label>
-          <select name="tipo" value={tipo} onChange={(e) => setTipo(e.target.value)} style={{ ...entrada, background: "#fff" }}>
+      <CampoForm rotulo="Nome" obrigatorio htmlFor="etapa-nome">
+        <input id="etapa-nome" type="text" name="nome" required defaultValue={etapa?.nome} placeholder="ex: Proposta enviada" className={campoCls} />
+      </CampoForm>
+      <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-3">
+        <CampoForm rotulo="Cor" htmlFor="etapa-cor">
+          <input id="etapa-cor" type="color" name="cor" defaultValue={etapa?.cor ?? "#2074B9"} className="h-10 w-full cursor-pointer rounded-lg border border-border bg-background p-1" />
+        </CampoForm>
+        <CampoForm rotulo="Tipo da etapa" htmlFor="etapa-tipo">
+          <select id="etapa-tipo" name="tipo" value={tipo} onChange={(e) => setTipo(e.target.value)} className={campoCls}>
             {TIPOS_ETAPA.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
-        </div>
+        </CampoForm>
       </div>
-      {ajuda && <p style={{ fontSize: 12, color: "#6b7b8d", margin: 0 }}>{ajuda}</p>}
-      <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#374151" }}>
-        <input type="checkbox" name="exige_proxima_acao" defaultChecked={Boolean(etapa?.exige_proxima_acao)} style={{ width: 16, height: 16 }} />
+      {ajuda && <p className="text-small text-muted-foreground">{ajuda}</p>}
+      <label className="flex cursor-pointer items-start gap-2 text-body text-foreground">
+        <input type="checkbox" name="exige_proxima_acao" defaultChecked={Boolean(etapa?.exige_proxima_acao)} className="mt-0.5 h-4 w-4 accent-seibt-navy" />
         Exigir próxima ação ao mover uma proposta para esta etapa
       </label>
     </>
@@ -112,14 +85,11 @@ function FormEtapa({ funilId, etapa, onClose }: { funilId: string; etapa?: Etapa
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.success]);
   return (
-    <form action={action} style={{ display: "flex", flexDirection: "column", gap: 12, padding: 20 }}>
+    <form action={action} className="flex flex-col gap-4 p-5">
       {etapa ? <input type="hidden" name="id" value={etapa.id} /> : <input type="hidden" name="funil_id" value={funilId} />}
-      {state.error && <div style={{ background: "#fee2e2", border: "1px solid #fca5a5", borderRadius: 6, padding: "8px 12px", fontSize: 13, color: "#dc2626" }}>{state.error}</div>}
+      {state.error && <Aviso>{state.error}</Aviso>}
       <CamposEtapa etapa={etapa} />
-      <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, paddingTop: 4 }}>
-        <button type="button" onClick={onClose} style={{ padding: "8px 16px", border: `1px solid ${BORDER}`, borderRadius: 8, fontSize: 13, cursor: "pointer", background: "#fff" }}>Cancelar</button>
-        <Salvar label={etapa ? "Salvar" : "Criar etapa"} pendente="Salvando..." />
-      </div>
+      <Rodape onClose={onClose}><Salvar label={etapa ? "Salvar" : "Criar etapa"} pendente="Salvando..." /></Rodape>
     </form>
   );
 }
@@ -132,16 +102,12 @@ function FormFunil({ onClose }: { onClose: () => void }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.success]);
   return (
-    <form action={action} style={{ display: "flex", flexDirection: "column", gap: 12, padding: 20 }}>
-      {state.error && <div style={{ background: "#fee2e2", border: "1px solid #fca5a5", borderRadius: 6, padding: "8px 12px", fontSize: 13, color: "#dc2626" }}>{state.error}</div>}
-      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-        <label style={rotuloCampo}>Nome do funil *</label>
-        <input type="text" name="nome" required placeholder="ex: Funil Comercial" style={entrada} />
-      </div>
-      <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
-        <button type="button" onClick={onClose} style={{ padding: "8px 16px", border: `1px solid ${BORDER}`, borderRadius: 8, fontSize: 13, cursor: "pointer", background: "#fff" }}>Cancelar</button>
-        <Salvar label="Criar funil" pendente="Criando..." />
-      </div>
+    <form action={action} className="flex flex-col gap-4 p-5">
+      {state.error && <Aviso>{state.error}</Aviso>}
+      <CampoForm rotulo="Nome do funil" obrigatorio htmlFor="funil-nome">
+        <input id="funil-nome" type="text" name="nome" required placeholder="ex: Funil Comercial" className={campoCls} />
+      </CampoForm>
+      <Rodape onClose={onClose}><Salvar label="Criar funil" pendente="Criando..." /></Rodape>
     </form>
   );
 }
@@ -166,94 +132,81 @@ export function FunilSection({ funis, etapas, ehAdmin, estruturaPendente }: { fu
   }
 
   return (
-    <div style={{ background: "#fff", border: `1px solid ${BORDER}`, borderRadius: 10, overflow: "hidden" }}>
-      <Cabecalho
-        icone={<GitBranch size={16} color={NAV} />}
-        titulo="Funil de vendas"
-        subtitulo={ehAdmin ? "Etapas do Kanban de propostas — somente o administrador altera" : "Etapas do Kanban de propostas (somente leitura)"}
-        acao={ehAdmin ? (
-          funis.length === 0
-            ? <button onClick={() => setModal({ tipo: "funil" })} style={{ ...botaoMini, padding: "7px 14px", fontWeight: 600 }}><Plus size={13} /> Criar funil</button>
-            : <button onClick={() => setModal({ tipo: "etapa" })} style={{ ...botaoMini, padding: "7px 14px", background: NAV, color: "#fff", border: "none", fontWeight: 700 }}><Plus size={13} /> Nova etapa</button>
-        ) : undefined}
-      />
-      {estruturaPendente && (
-        <div style={{ margin: 16, background: "#fffbeb", border: "1px solid #fcd34d", borderRadius: 8, padding: "10px 14px", fontSize: 13, color: "#92400e" }}>
-          Tipo de etapa, regra de próxima ação e propostas organizadas por etapa dependem da atualização do banco de dados do CRM (arquivo 024).
+    <SecaoConfig
+      icone={GitBranch}
+      titulo="Funil de vendas"
+      descricao={ehAdmin ? "Etapas do Kanban de propostas — somente o administrador altera" : "Etapas do Kanban de propostas (somente leitura)"}
+      acoes={ehAdmin ? (
+        funis.length === 0
+          ? <button onClick={() => setModal({ tipo: "funil" })} className={botaoSecundario}><Plus className="h-4 w-4" aria-hidden /> Criar funil</button>
+          : <button onClick={() => setModal({ tipo: "etapa" })} className={botaoPrimario}><Plus className="h-4 w-4" aria-hidden /> Nova etapa</button>
+      ) : undefined}
+    >
+      {(estruturaPendente || aviso) && (
+        <div className="flex flex-col gap-2 px-4 pt-4 sm:px-5">
+          {estruturaPendente && <Aviso tipo="alerta">Tipo de etapa, regra de próxima ação e propostas organizadas por etapa dependem da atualização do banco de dados do CRM (arquivo 024).</Aviso>}
+          {aviso && <Aviso>{aviso}</Aviso>}
         </div>
       )}
-      {aviso && <div style={{ margin: 16, background: "#fee2e2", border: "1px solid #fca5a5", borderRadius: 8, padding: "10px 14px", fontSize: 13, color: "#dc2626" }}>{aviso}</div>}
 
       {funis.length === 0 ? (
-        <div style={{ padding: 40, textAlign: "center", fontSize: 13, color: "#9ca3af" }}>Nenhum funil criado. {ehAdmin ? "Crie o primeiro funil para gerenciar as etapas." : "O administrador precisa criar o funil."}</div>
+        <p className="px-4 py-10 text-center text-small text-muted-foreground">Nenhum funil criado. {ehAdmin ? "Crie o primeiro funil para gerenciar as etapas." : "O administrador precisa criar o funil."}</p>
       ) : (
         <>
           {funis.length > 1 && (
-            <div style={{ padding: "12px 20px", borderBottom: `1px solid ${BORDER}`, display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <div className="flex flex-wrap gap-1 border-b border-border px-4 py-3 sm:px-5" role="tablist" aria-label="Funis">
               {funis.map((f) => (
-                <button key={f.id} onClick={() => setFunilId(f.id)} style={{ padding: "6px 14px", border: `2px solid ${funilId === f.id ? NAV : BORDER}`, borderRadius: 8, background: funilId === f.id ? NAV : "#fff", color: funilId === f.id ? "#fff" : "#374151", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>{f.nome}</button>
+                <button key={f.id} role="tab" aria-selected={funilId === f.id} onClick={() => setFunilId(f.id)}
+                  className={`h-8 rounded-lg px-3 text-label ${funilId === f.id ? "bg-seibt-navy text-white dark:bg-seibt-blue" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>{f.nome}</button>
               ))}
             </div>
           )}
-          <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 640 }}>
-              <thead>
-                <tr style={{ background: BG, borderBottom: `1px solid ${BORDER}` }}>
-                  {["Etapa", "Tipo", "Próxima ação", "Status", ...(ehAdmin ? ["Ações"] : [])].map((h) => (
-                    <th key={h} style={{ padding: "10px 14px", textAlign: "left", fontSize: 11, fontWeight: 700, color: "#6b7b8d", textTransform: "uppercase", letterSpacing: "0.04em" }}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {lista.map((e, i) => (
-                  <tr key={e.id} style={{ borderBottom: `1px solid ${BORDER}`, opacity: e.ativo ? 1 : 0.55 }}>
-                    <td style={{ padding: "10px 14px" }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <div style={{ width: 12, height: 12, borderRadius: 3, background: e.cor, flexShrink: 0 }} />
-                        <span style={{ fontSize: 13, fontWeight: 600 }}>{e.nome}</span>
-                      </div>
-                    </td>
-                    <td style={{ padding: "10px 14px", fontSize: 12, color: "#374151" }}>{rotuloTipo(e.tipo)}</td>
-                    <td style={{ padding: "10px 14px", fontSize: 12, color: e.exige_proxima_acao ? "#b45309" : "#9ca3af", fontWeight: e.exige_proxima_acao ? 700 : 400 }}>{e.exige_proxima_acao ? "Obrigatória" : "—"}</td>
-                    <td style={{ padding: "10px 14px" }}>
-                      <span style={{ padding: "2px 8px", borderRadius: 12, fontSize: 11, fontWeight: 700, background: e.ativo ? "#dcfce7" : "#f3f4f6", color: e.ativo ? "#15803d" : "#6b7b8d" }}>{e.ativo ? "Ativa" : "Inativa"}</span>
-                    </td>
-                    {ehAdmin && (
-                      <td style={{ padding: "10px 14px" }}>
-                        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                          <button disabled={pendente || i === 0} onClick={() => executar(() => reordenarEtapaFunil(e.id, "subir"))} style={{ ...botaoMini, opacity: i === 0 ? 0.4 : 1 }} aria-label="Subir"><ArrowUp size={12} /></button>
-                          <button disabled={pendente || i === lista.length - 1} onClick={() => executar(() => reordenarEtapaFunil(e.id, "descer"))} style={{ ...botaoMini, opacity: i === lista.length - 1 ? 0.4 : 1 }} aria-label="Descer"><ArrowDown size={12} /></button>
-                          <button onClick={() => setModal({ tipo: "etapa", etapa: e })} style={botaoMini}><Edit2 size={12} /> Editar</button>
-                          <button disabled={pendente} onClick={() => executar(() => toggleEtapaFunil(e.id, !e.ativo))} style={{ ...botaoMini, color: e.ativo ? "#d97706" : "#16A34A" }}>
-                            {e.ativo ? <ToggleLeft size={12} /> : <ToggleRight size={12} />}{e.ativo ? "Desativar" : "Ativar"}
-                          </button>
-                          <button disabled={pendente} onClick={async () => { if (await confirmar({ texto: `Excluir a etapa "${e.nome}"?`, perigo: true, confirmar: "Excluir" })) executar(() => excluirEtapaFunil(e.id)); }} style={{ ...botaoMini, border: "1px solid #fca5a5", color: "#dc2626" }} aria-label="Excluir"><Trash2 size={12} /></button>
-                        </div>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-                {lista.length === 0 && <tr><td colSpan={5} style={{ padding: 30, textAlign: "center", fontSize: 13, color: "#9ca3af" }}>Nenhuma etapa cadastrada.</td></tr>}
-              </tbody>
-            </table>
-          </div>
-          <div style={{ padding: "12px 20px", fontSize: 12, color: "#6b7b8d", borderTop: `1px solid ${BORDER}` }}>
-            Etapas do tipo <strong>Ganho</strong>, <strong>Perda</strong> e <strong>Congelamento</strong> também mudam o status da proposta ao receber um card. Propostas nunca ficam sem etapa: uma etapa com propostas só pode ser desativada.
-          </div>
+          <ul className="divide-y divide-border/70">
+            {lista.map((e, i) => (
+              <li key={e.id} className={`flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4 sm:px-5 ${e.ativo ? "" : "opacity-60"}`}>
+                <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <span className="h-3 w-3 shrink-0 rounded" style={{ background: e.cor }} aria-hidden />
+                  <div className="min-w-0">
+                    <p className="truncate text-body font-medium text-foreground">{e.nome}</p>
+                    <p className="flex flex-wrap gap-x-3 text-caption text-muted-foreground">
+                      <span>{rotuloTipo(e.tipo)}</span>
+                      {e.exige_proxima_acao && <span className="text-warning-text dark:text-amber-300">Próxima ação obrigatória</span>}
+                      <Marcador tom={e.ativo ? "positivo" : "neutro"}>{e.ativo ? "Ativa" : "Inativa"}</Marcador>
+                    </p>
+                  </div>
+                </div>
+                {ehAdmin && (
+                  <div className="flex flex-wrap gap-1.5">
+                    <button disabled={pendente || i === 0} onClick={() => executar(() => reordenarEtapaFunil(e.id, "subir"))} className={botaoMini} aria-label={`Subir ${e.nome}`}><ArrowUp className="h-3.5 w-3.5" /></button>
+                    <button disabled={pendente || i === lista.length - 1} onClick={() => executar(() => reordenarEtapaFunil(e.id, "descer"))} className={botaoMini} aria-label={`Descer ${e.nome}`}><ArrowDown className="h-3.5 w-3.5" /></button>
+                    <button onClick={() => setModal({ tipo: "etapa", etapa: e })} className={botaoMini}><Pencil className="h-3.5 w-3.5" aria-hidden /> Editar</button>
+                    <button disabled={pendente} onClick={() => executar(() => toggleEtapaFunil(e.id, !e.ativo))} className={botaoMini}>
+                      <Power className="h-3.5 w-3.5" aria-hidden />{e.ativo ? "Desativar" : "Ativar"}
+                    </button>
+                    <button disabled={pendente} onClick={async () => { if (await confirmar({ texto: `Excluir a etapa "${e.nome}"?`, perigo: true, confirmar: "Excluir" })) executar(() => excluirEtapaFunil(e.id)); }} className={`${botaoMini} text-danger-text dark:text-red-300`} aria-label={`Excluir ${e.nome}`}><Trash2 className="h-3.5 w-3.5" /></button>
+                  </div>
+                )}
+              </li>
+            ))}
+            {lista.length === 0 && <li className="px-4 py-8 text-center text-small text-muted-foreground">Nenhuma etapa cadastrada.</li>}
+          </ul>
+          <p className="border-t border-border px-4 py-3 text-small text-muted-foreground sm:px-5">
+            Etapas do tipo <strong className="font-medium text-foreground">Ganho</strong>, <strong className="font-medium text-foreground">Perda</strong> e <strong className="font-medium text-foreground">Congelamento</strong> também mudam o status da proposta ao receber um card. Propostas nunca ficam sem etapa: uma etapa com propostas só pode ser desativada.
+          </p>
         </>
       )}
 
       {modal?.tipo === "etapa" && (
-        <Janela titulo={modal.etapa ? "Editar etapa" : "Nova etapa"} onClose={() => setModal(null)}>
+        <Janela titulo={modal.etapa ? "Editar etapa" : "Nova etapa"} aoFechar={() => setModal(null)} largura="max-w-md">
           <FormEtapa funilId={funilId} etapa={modal.etapa} onClose={() => setModal(null)} />
         </Janela>
       )}
-      {modal?.tipo === "funil" && <Janela titulo="Novo funil" onClose={() => setModal(null)}><FormFunil onClose={() => setModal(null)} /></Janela>}
-    </div>
+      {modal?.tipo === "funil" && <Janela titulo="Novo funil" aoFechar={() => setModal(null)} largura="max-w-md"><FormFunil onClose={() => setModal(null)} /></Janela>}
+    </SecaoConfig>
   );
 }
 
-function NovoMotivo({ categoria }: { categoria: string }) {
+function NovoMotivo({ categoria, rotulo }: { categoria: string; rotulo: string }) {
   const router = useRouter();
   const [state, action] = useFormState<MotivoState, FormData>(criarMotivo, {});
   const [chave, setChave] = useState(0);
@@ -262,11 +215,11 @@ function NovoMotivo({ categoria }: { categoria: string }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.success]);
   return (
-    <form key={chave} action={action} style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+    <form key={chave} action={action} className="mt-2 flex flex-wrap gap-2">
       <input type="hidden" name="categoria" value={categoria} />
-      <input name="nome" required placeholder="Novo motivo..." style={{ ...entrada, flex: 1, minWidth: 180 }} />
+      <input name="nome" required placeholder="Novo motivo..." aria-label={`Novo motivo: ${rotulo}`} className={`${campoCls} min-w-[180px] flex-1`} />
       <Salvar label="Adicionar" pendente="Adicionando..." />
-      {state.error && <span style={{ flexBasis: "100%", fontSize: 12, color: "#dc2626" }}>{state.error}</span>}
+      {state.error && <span className={`basis-full ${erroTexto}`}>{state.error}</span>}
     </form>
   );
 }
@@ -288,64 +241,61 @@ function LinhaMotivo({ motivo, primeiro, ultimo, ehAdmin }: { motivo: MotivoConf
   }
 
   return (
-    <li style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "8px 0", borderBottom: `1px solid ${BORDER}`, opacity: motivo.ativo ? 1 : 0.55 }}>
+    <li className={`flex flex-wrap items-center gap-2 py-2 ${motivo.ativo ? "" : "opacity-60"}`}>
       {editando ? (
-        <input value={nome} onChange={(e) => setNome(e.target.value)} style={{ ...entrada, flex: 1, minWidth: 180 }} />
+        <input value={nome} onChange={(e) => setNome(e.target.value)} aria-label="Nome do motivo" className={`${campoCls} min-w-[180px] flex-1`} />
       ) : (
-        <span style={{ flex: 1, minWidth: 160, fontSize: 13, color: "#1a1a1a" }}>{motivo.nome}{!motivo.ativo && <em style={{ marginLeft: 6, fontSize: 11, color: "#6b7b8d" }}>(inativo)</em>}</span>
+        <span className="min-w-[160px] flex-1 text-body text-foreground">{motivo.nome}{!motivo.ativo && <span className="ml-1.5 text-caption text-muted-foreground">(inativo)</span>}</span>
       )}
       {ehAdmin && (
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        <div className="flex flex-wrap gap-1.5">
           {editando ? (
             <>
-              <button disabled={pendente} onClick={() => executar(() => renomearMotivo(motivo.id, nome), () => setEditando(false))} style={{ ...botaoMini, background: NAV, color: "#fff", border: "none" }}>Salvar</button>
-              <button onClick={() => { setEditando(false); setNome(motivo.nome); }} style={botaoMini}>Cancelar</button>
+              <button disabled={pendente} onClick={() => executar(() => renomearMotivo(motivo.id, nome), () => setEditando(false))} className={`${botaoMini} border-transparent bg-seibt-navy text-white hover:bg-seibt-navy-dark`}>Salvar</button>
+              <button onClick={() => { setEditando(false); setNome(motivo.nome); }} className={botaoMini}>Cancelar</button>
             </>
           ) : (
             <>
-              <button disabled={pendente || primeiro} onClick={() => executar(() => reordenarMotivo(motivo.id, "subir"))} style={{ ...botaoMini, opacity: primeiro ? 0.4 : 1 }} aria-label="Subir"><ArrowUp size={12} /></button>
-              <button disabled={pendente || ultimo} onClick={() => executar(() => reordenarMotivo(motivo.id, "descer"))} style={{ ...botaoMini, opacity: ultimo ? 0.4 : 1 }} aria-label="Descer"><ArrowDown size={12} /></button>
-              <button onClick={() => setEditando(true)} style={botaoMini}><Edit2 size={12} /> Editar</button>
-              <button disabled={pendente} onClick={() => executar(() => alternarMotivo(motivo.id, !motivo.ativo))} style={{ ...botaoMini, color: motivo.ativo ? "#d97706" : "#16A34A" }}>{motivo.ativo ? "Desativar" : "Ativar"}</button>
+              <button disabled={pendente || primeiro} onClick={() => executar(() => reordenarMotivo(motivo.id, "subir"))} className={botaoMini} aria-label={`Subir ${motivo.nome}`}><ArrowUp className="h-3.5 w-3.5" /></button>
+              <button disabled={pendente || ultimo} onClick={() => executar(() => reordenarMotivo(motivo.id, "descer"))} className={botaoMini} aria-label={`Descer ${motivo.nome}`}><ArrowDown className="h-3.5 w-3.5" /></button>
+              <button onClick={() => setEditando(true)} className={botaoMini}><Pencil className="h-3.5 w-3.5" aria-hidden /> Editar</button>
+              <button disabled={pendente} onClick={() => executar(() => alternarMotivo(motivo.id, !motivo.ativo))} className={botaoMini}>{motivo.ativo ? "Desativar" : "Ativar"}</button>
             </>
           )}
         </div>
       )}
-      {erro && <span style={{ flexBasis: "100%", fontSize: 12, color: "#dc2626" }}>{erro}</span>}
+      {erro && <span className={`basis-full ${erroTexto}`}>{erro}</span>}
     </li>
   );
 }
 
 export function MotivosSection({ motivos, ehAdmin, estruturaPendente }: { motivos: MotivoConfig[]; ehAdmin: boolean; estruturaPendente: boolean }) {
   return (
-    <div style={{ background: "#fff", border: `1px solid ${BORDER}`, borderRadius: 10, overflow: "hidden" }}>
-      <Cabecalho
-        icone={<ListChecks size={16} color={NAV} />}
-        titulo="Motivos padrão"
-        subtitulo={ehAdmin ? "Listas usadas ao perder, congelar ou marcar uma proposta como complementar" : "Listas de motivos (somente leitura)"}
-      />
+    <SecaoConfig
+      icone={ListChecks}
+      titulo="Motivos padrão"
+      descricao={ehAdmin ? "Listas usadas ao perder, congelar ou marcar uma proposta como complementar" : "Listas de motivos (somente leitura)"}
+    >
       {estruturaPendente ? (
-        <div style={{ margin: 16, background: "#fffbeb", border: "1px solid #fcd34d", borderRadius: 8, padding: "10px 14px", fontSize: 13, color: "#92400e" }}>
-          As listas de motivos ficam editáveis depois da atualização do banco de dados do CRM (arquivo 024). Até lá, valem os motivos padrão do sistema.
-        </div>
+        <div className="p-4 sm:p-5"><Aviso tipo="alerta">As listas de motivos ficam editáveis depois da atualização do banco de dados do CRM (arquivo 024). Até lá, valem os motivos padrão do sistema.</Aviso></div>
       ) : (
-        <div style={{ padding: 20, display: "flex", flexDirection: "column", gap: 22 }}>
+        <div className="flex flex-col gap-6 p-4 sm:p-5">
           {CATEGORIAS_MOTIVO.map((cat) => {
             const lista = motivos.filter((m) => m.categoria === cat.value).sort((a, b) => a.ordem - b.ordem);
             return (
               <div key={cat.value}>
-                <div style={{ fontWeight: 700, fontSize: 13, color: NAV }}>{cat.label}</div>
-                <div style={{ fontSize: 12, color: "#6b7b8d", marginBottom: 6 }}>{cat.descricao}</div>
-                <ul style={{ listStyle: "none", margin: 0, padding: 0, borderTop: `1px solid ${BORDER}` }}>
+                <h3 className="text-label text-foreground">{cat.label}</h3>
+                <p className="mb-1.5 text-small text-muted-foreground">{cat.descricao}</p>
+                <ul className="divide-y divide-border/70 border-t border-border/70">
                   {lista.map((m, i) => <LinhaMotivo key={m.id} motivo={m} primeiro={i === 0} ultimo={i === lista.length - 1} ehAdmin={ehAdmin} />)}
                 </ul>
-                {ehAdmin && <NovoMotivo categoria={cat.value} />}
+                {ehAdmin && <NovoMotivo categoria={cat.value} rotulo={cat.label} />}
               </div>
             );
           })}
-          <p style={{ fontSize: 12, color: "#6b7b8d", margin: 0 }}>Motivos já usados em propostas não são apagados: ao desativar, ele só deixa de aparecer para novas escolhas e continua no histórico.</p>
+          <p className="text-small text-muted-foreground">Motivos já usados em propostas não são apagados: ao desativar, ele só deixa de aparecer para novas escolhas e continua no histórico.</p>
         </div>
       )}
-    </div>
+    </SecaoConfig>
   );
 }

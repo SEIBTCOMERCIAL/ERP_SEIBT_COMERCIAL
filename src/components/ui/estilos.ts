@@ -16,9 +16,12 @@
 //   (título da página: text-2xl font-semibold — um só por tela)
 
 export const campoCls = "h-10 w-full rounded-lg border border-border bg-background px-3 text-body text-foreground outline-none focus:border-seibt-blue disabled:opacity-60";
+/** Campo com erro de validação (borda vermelha). */
+export const campoErroCls = campoCls.replace("border-border", "border-danger").replace("focus:border-seibt-blue", "focus:border-danger");
 export const areaCls = "w-full rounded-lg border border-border bg-background px-3 py-2 text-body text-foreground outline-none focus:border-seibt-blue disabled:opacity-60";
 export const botaoPrimario = "inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-seibt-navy px-4 text-label text-white hover:bg-seibt-navy-dark disabled:opacity-50";
 export const botaoSecundario = "inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-4 text-label text-foreground hover:bg-muted disabled:opacity-50";
 export const botaoPerigo = "inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-danger px-4 text-label text-white hover:opacity-90 disabled:opacity-50";
 export const botaoLeve = "inline-flex h-8 items-center justify-center gap-1 rounded-lg px-2 text-caption text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40";
 export const linkCls = "text-seibt-blue hover:underline";
+export const areaErroCls = areaCls.replace("border-border", "border-danger").replace("focus:border-seibt-blue", "focus:border-danger");
