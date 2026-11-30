@@ -12,7 +12,7 @@ function SubmitBtn() {
     <button
       type="submit"
       disabled={pending}
-      className="flex items-center gap-1.5 h-10 px-5 rounded-lg bg-[#2C4F79] text-white text-[12px] font-medium hover:bg-[#1E3A5F] disabled:opacity-50 transition-colors"
+      className="flex items-center gap-1.5 h-10 px-5 rounded-lg bg-seibt-navy text-white text-caption font-medium hover:bg-seibt-navy-dark disabled:opacity-50 transition-colors"
     >
       {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
       Registrar
@@ -31,7 +31,7 @@ export function NovoFollowupForm({ propostaId, exigeProximaAcao = true }: { prop
       <input type="hidden" name="exige_proxima_acao" value={String(exigeProximaAcao)} />
 
       {state.message && (
-        <p className="text-[12px] text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+        <p className="text-caption text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
           {state.message}
         </p>
       )}
@@ -39,11 +39,11 @@ export function NovoFollowupForm({ propostaId, exigeProximaAcao = true }: { prop
       {/* Linha 1: canal + data + motivo */}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-[140px_140px_1fr]">
         <div className="flex flex-col gap-1">
-          <label className="text-[11px] font-semibold text-muted-foreground">Canal *</label>
+          <label className="text-caption font-semibold text-muted-foreground">Canal *</label>
           <select
             name="canal"
             required
-            className="h-9 rounded-lg border border-input bg-background px-2.5 text-[12px] text-foreground outline-none"
+            className="h-9 rounded-lg border border-input bg-background px-2.5 text-caption text-foreground outline-none"
           >
             <option value="">Selecionar...</option>
             {[
@@ -60,29 +60,29 @@ export function NovoFollowupForm({ propostaId, exigeProximaAcao = true }: { prop
           </select>
         </div>
         <div className="flex flex-col gap-1">
-          <label className="text-[11px] font-semibold text-muted-foreground">Data do contato *</label>
-          <Input name="data_contato" type="date" defaultValue={today} required className="h-9 text-[12px]" />
+          <label className="text-caption font-semibold text-muted-foreground">Data do contato *</label>
+          <Input name="data_contato" type="date" defaultValue={today} required className="h-9 text-caption" />
         </div>
         <div className="flex flex-col gap-1">
-          <label className="text-[11px] font-semibold text-muted-foreground">Motivo</label>
-          <Input name="motivo" placeholder="Ex: Seguimento após envio da proposta" className="h-9 text-[12px]" />
+          <label className="text-caption font-semibold text-muted-foreground">Motivo</label>
+          <Input name="motivo" placeholder="Ex: Seguimento após envio da proposta" className="h-9 text-caption" />
         </div>
       </div>
 
       {/* Linha 2: descrição */}
       <div className="flex flex-col gap-1">
-        <label className="text-[11px] font-semibold text-muted-foreground">Notas do contato</label>
+        <label className="text-caption font-semibold text-muted-foreground">Notas do contato</label>
         <textarea
           name="descricao"
           rows={2}
           placeholder="Resumo do que foi conversado..."
-          className="rounded-lg border border-input bg-background px-3 py-2 text-[12px] text-foreground placeholder:text-muted-foreground outline-none resize-none"
+          className="rounded-lg border border-input bg-background px-3 py-2 text-caption text-foreground placeholder:text-muted-foreground outline-none resize-none"
         />
       </div>
 
       {/* Linha 3: temperatura */}
       <div className="flex items-center gap-3">
-        <span className="text-[11px] font-semibold text-muted-foreground shrink-0">Temperatura:</span>
+        <span className="text-caption font-semibold text-muted-foreground shrink-0">Temperatura:</span>
         <div className="flex gap-2">
           {[
             { value: "quente", label: "Quente", dot: "bg-[#DC2626]", cls: "border-red-200 peer-checked:bg-red-50 peer-checked:border-red-400 peer-checked:text-red-700" },
@@ -91,7 +91,7 @@ export function NovoFollowupForm({ propostaId, exigeProximaAcao = true }: { prop
           ].map(({ value, label, dot, cls }) => (
             <label key={value} className="cursor-pointer">
               <input type="radio" name="temperatura" value={value} className="sr-only peer" />
-              <span className={cn("inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-all text-muted-foreground", cls)}>
+              <span className={cn("inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-caption font-semibold transition-all text-muted-foreground", cls)}>
                 <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", dot)} />
                 {label}
               </span>
@@ -102,15 +102,15 @@ export function NovoFollowupForm({ propostaId, exigeProximaAcao = true }: { prop
 
       {/* Linha 4: próxima ação */}
       <div className="bg-muted/30 rounded-lg border border-border p-3 flex flex-col gap-2">
-        <p className="text-[11px] font-semibold text-muted-foreground">Próxima ação {exigeProximaAcao ? "* (obrigatória: proposta em acompanhamento)" : "(opcional nesta fase)"}</p>
+        <p className="text-caption font-semibold text-muted-foreground">Próxima ação {exigeProximaAcao ? "* (obrigatória: proposta em acompanhamento)" : "(opcional nesta fase)"}</p>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-[140px_160px_1fr]">
           <div className="flex flex-col gap-1">
-            <label className="text-[10px] text-muted-foreground">Data</label>
-            <Input name="proxima_acao_data" type="date" required={exigeProximaAcao} className="h-9 text-[12px]" />
+            <label className="text-caption text-muted-foreground">Data</label>
+            <Input name="proxima_acao_data" type="date" required={exigeProximaAcao} className="h-9 text-caption" />
           </div>
           <div className="flex flex-col gap-1">
-            <label className="text-[10px] text-muted-foreground">Tipo</label>
-            <select name="proxima_acao_tipo" required={exigeProximaAcao} className="h-9 rounded-lg border border-input bg-background px-2 text-[12px] text-foreground outline-none">
+            <label className="text-caption text-muted-foreground">Tipo</label>
+            <select name="proxima_acao_tipo" required={exigeProximaAcao} className="h-9 rounded-lg border border-input bg-background px-2 text-caption text-foreground outline-none">
               <option value="">Selecionar...</option>
               {[
                 "Ligar", "Enviar e-mail", "Enviar proposta revisada",
@@ -120,8 +120,8 @@ export function NovoFollowupForm({ propostaId, exigeProximaAcao = true }: { prop
             </select>
           </div>
           <div className="flex flex-col gap-1">
-            <label className="text-[10px] text-muted-foreground">Notas</label>
-            <Input name="proxima_acao_notas" placeholder="O que fazer..." className="h-9 text-[12px]" />
+            <label className="text-caption text-muted-foreground">Notas</label>
+            <Input name="proxima_acao_notas" placeholder="O que fazer..." className="h-9 text-caption" />
           </div>
         </div>
       </div>

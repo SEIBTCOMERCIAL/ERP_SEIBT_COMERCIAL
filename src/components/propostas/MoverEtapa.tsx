@@ -20,8 +20,8 @@ export interface PropostaParaMover {
 
 const TIPOS_PROXIMA_ACAO = ["Ligar", "Enviar e-mail", "Enviar proposta revisada", "Visitar cliente", "Apresentar proposta", "Aguardar retorno", "Outro"];
 
-const campo = "h-9 w-full rounded-lg border border-border bg-background px-3 text-[13px] text-foreground outline-none focus:border-[#2074B9]";
-const rotulo = "flex flex-col gap-1 text-[11px] font-semibold text-muted-foreground";
+const campo = "h-9 w-full rounded-lg border border-border bg-background px-3 text-small text-foreground outline-none focus:border-seibt-blue";
+const rotulo = "flex flex-col gap-1 text-caption font-semibold text-muted-foreground";
 
 function hojeISO() {
   const d = new Date();
@@ -92,13 +92,13 @@ export function useMoverEtapa(motivos: MotivosParaMover) {
   const dialog = alvo ? (
     <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4">
       <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-2xl border border-border bg-card p-5 shadow-xl sm:rounded-xl">
-        <h3 className="text-[15px] font-bold text-foreground">{titulo}</h3>
-        <p className="mt-1 text-[12px] text-muted-foreground">
+        <h3 className="text-body font-bold text-foreground">{titulo}</h3>
+        <p className="mt-1 text-caption text-muted-foreground">
           Proposta {alvo.proposta.numero} → etapa <strong>{alvo.etapa.nome}</strong>
         </p>
 
         {tipo === "ganho" && (
-          <p className="mt-4 rounded-lg bg-green-50 p-3 text-[12px] text-green-800">
+          <p className="mt-4 rounded-lg bg-green-50 p-3 text-caption text-green-800">
             A proposta passa a constar como <strong>vendida</strong>. As outras alternativas abertas do mesmo negócio devem ser marcadas como &quot;alternativa não selecionada&quot;.
           </p>
         )}
@@ -112,7 +112,7 @@ export function useMoverEtapa(motivos: MotivosParaMover) {
               </select>
             </label>
             <label className={rotulo}>Observação *
-              <textarea value={observacao} onChange={(e) => setObservacao(e.target.value)} rows={3} className="rounded-lg border border-border bg-background p-2 text-[13px] font-normal text-foreground outline-none focus:border-[#2074B9]" />
+              <textarea value={observacao} onChange={(e) => setObservacao(e.target.value)} rows={3} className="rounded-lg border border-border bg-background p-2 text-small font-normal text-foreground outline-none focus:border-seibt-blue" />
             </label>
             {tipo === "congelamento" && (
               <label className={rotulo}>Data prevista de retomada *
@@ -124,7 +124,7 @@ export function useMoverEtapa(motivos: MotivosParaMover) {
 
         {(tipo === "inicial" || tipo === "intermediaria") && (
           <div className="mt-4 flex flex-col gap-3">
-            <p className="rounded-lg bg-amber-50 p-3 text-[12px] text-amber-800">Esta etapa exige uma próxima ação definida.</p>
+            <p className="rounded-lg bg-amber-50 p-3 text-caption text-amber-800">Esta etapa exige uma próxima ação definida.</p>
             <label className={rotulo}>Data *
               <input type="date" min={hojeISO()} value={acaoData} onChange={(e) => setAcaoData(e.target.value)} className={campo} />
             </label>
@@ -140,10 +140,10 @@ export function useMoverEtapa(motivos: MotivosParaMover) {
           </div>
         )}
 
-        {erro && <p className="mt-3 rounded-lg border border-red-200 bg-red-50 p-2 text-[12px] text-red-700">{erro}</p>}
+        {erro && <p className="mt-3 rounded-lg border border-red-200 bg-red-50 p-2 text-caption text-red-700">{erro}</p>}
         <div className="mt-5 flex justify-end gap-2">
-          <button type="button" onClick={fechar} className="h-10 rounded-lg border border-border px-4 text-[13px] font-medium">Cancelar</button>
-          <button type="button" onClick={confirmar} disabled={pendente || !pronto} className="flex h-10 items-center gap-2 rounded-lg bg-[#2C4F79] px-4 text-[13px] font-semibold text-white disabled:opacity-50">
+          <button type="button" onClick={fechar} className="h-10 rounded-lg border border-border px-4 text-small font-medium">Cancelar</button>
+          <button type="button" onClick={confirmar} disabled={pendente || !pronto} className="flex h-10 items-center gap-2 rounded-lg bg-seibt-navy px-4 text-small font-semibold text-white disabled:opacity-50">
             {pendente && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Confirmar
           </button>
         </div>

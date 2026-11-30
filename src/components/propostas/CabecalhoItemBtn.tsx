@@ -34,7 +34,7 @@ export function CabecalhoItemBtn({ propostaId, itemId, ativo, podeEditar }: { pr
       >
         <Star className={`h-4 w-4 ${ativo ? "fill-amber-400 text-amber-500" : "text-slate-300 hover:text-amber-400"}`} />
       </button>
-      {erro && <span className="mt-1 max-w-[140px] text-[10px] text-red-600">{erro}</span>}
+      {erro && <span className="mt-1 max-w-[140px] text-caption text-red-600">{erro}</span>}
     </span>
   );
 }

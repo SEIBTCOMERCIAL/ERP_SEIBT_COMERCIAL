@@ -14,7 +14,7 @@ export interface EventoHistorico {
 const COR: Record<string, string> = {
   criacao: "bg-slate-400", status: "bg-[#2074B9]", etapa: "bg-indigo-500", valor: "bg-emerald-500",
   classificacao: "bg-purple-500", mercado: "bg-slate-500", responsavel: "bg-cyan-500", versao: "bg-amber-500",
-  anexo: "bg-teal-500", checklist: "bg-orange-500", observacao: "bg-slate-600", followup: "bg-[#2C4F79]",
+  anexo: "bg-teal-500", checklist: "bg-orange-500", observacao: "bg-slate-600", followup: "bg-seibt-navy",
 };
 
 const texto = (v: unknown) => (typeof v === "string" && v ? v : null);
@@ -61,7 +61,7 @@ function linhas(e: EventoHistorico, motivos: Record<string, string>): { titulo: 
 
 /** Linha do tempo da negociação (mais recente primeiro). */
 export function HistoricoNegociacao({ eventos, motivos }: { eventos: EventoHistorico[]; motivos: Record<string, string> }) {
-  if (!eventos.length) return <p className="py-4 text-center text-[12px] text-muted-foreground">Nenhum evento registrado ainda</p>;
+  if (!eventos.length) return <p className="py-4 text-center text-caption text-muted-foreground">Nenhum evento registrado ainda</p>;
   return (
     <ol className="relative flex flex-col gap-0">
       <span className="absolute bottom-2 left-[5px] top-2 w-px bg-border" aria-hidden />
@@ -71,9 +71,9 @@ export function HistoricoNegociacao({ eventos, motivos }: { eventos: EventoHisto
           <li key={e.id} className="relative flex gap-3 py-2.5 pl-0">
             <span className={`z-10 mt-1.5 h-[11px] w-[11px] shrink-0 rounded-full ring-2 ring-card ${COR[e.tipo] ?? "bg-slate-400"}`} />
             <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-medium text-foreground">{titulo}</p>
-              {extra && <p className="mt-0.5 whitespace-pre-line text-[12px] text-muted-foreground">{extra}</p>}
-              <p className="mt-0.5 text-[11px] text-muted-foreground">{formatDateTime(e.criado_em)}{e.usuario_nome ? ` · ${e.usuario_nome}` : ""}</p>
+              <p className="text-small font-medium text-foreground">{titulo}</p>
+              {extra && <p className="mt-0.5 whitespace-pre-line text-caption text-muted-foreground">{extra}</p>}
+              <p className="mt-0.5 text-caption text-muted-foreground">{formatDateTime(e.criado_em)}{e.usuario_nome ? ` · ${e.usuario_nome}` : ""}</p>
             </div>
           </li>
         );

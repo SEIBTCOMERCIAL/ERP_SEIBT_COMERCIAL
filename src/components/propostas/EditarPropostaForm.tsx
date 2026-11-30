@@ -54,9 +54,9 @@ const numero = (v: string) => {
   return Number.isFinite(n) ? n : 0;
 };
 
-const inputCls = "w-full h-8 rounded-lg border border-border bg-background px-2.5 text-[12px] outline-none focus:border-[#2074B9]";
-const areaCls = "w-full rounded-lg border border-border bg-background px-2.5 py-2 text-[12px] outline-none focus:border-[#2074B9] resize-y";
-const rotuloCls = "text-[10px] font-semibold uppercase tracking-wide text-muted-foreground block mb-1";
+const inputCls = "w-full h-8 rounded-lg border border-border bg-background px-2.5 text-caption outline-none focus:border-seibt-blue";
+const areaCls = "w-full rounded-lg border border-border bg-background px-2.5 py-2 text-caption outline-none focus:border-seibt-blue resize-y";
+const rotuloCls = "text-caption font-semibold uppercase tracking-wide text-muted-foreground block mb-1";
 
 let contador = 0;
 const novaChave = () => `i${++contador}`;
@@ -229,30 +229,30 @@ export function EditarPropostaForm(p: Props) {
 
   return (
     <div className="flex flex-col">
-      <div className="bg-card border-b border-border px-7 py-3 flex items-center gap-2 text-[12px] text-muted-foreground">
-        <Link href="/propostas" className="text-[#2074B9] hover:underline">Propostas</Link>
+      <div className="bg-card border-b border-border px-7 py-3 flex items-center gap-2 text-caption text-muted-foreground">
+        <Link href="/propostas" className="text-seibt-blue hover:underline">Propostas</Link>
         <ChevronRight className="h-3 w-3" />
-        <Link href={`/propostas/${p.propostaId}`} className="text-[#2074B9] hover:underline font-mono">{p.numeroCompleto}</Link>
+        <Link href={`/propostas/${p.propostaId}`} className="text-seibt-blue hover:underline font-mono">{p.numeroCompleto}</Link>
         <ChevronRight className="h-3 w-3" />
         <span className="font-semibold text-foreground">Editar</span>
       </div>
 
       <div className="bg-card border-b border-border px-7 py-4 flex items-center gap-4">
         <div className="flex-1 min-w-0">
-          <p className="text-[18px] font-bold text-foreground">Editar proposta <span className="font-mono">{p.numeroCompleto}</span></p>
-          <p className="text-[12px] text-muted-foreground mt-0.5">
+          <p className="text-title font-bold text-foreground">Editar proposta <span className="font-mono">{p.numeroCompleto}</span></p>
+          <p className="text-caption text-muted-foreground mt-0.5">
             {p.clienteNome && <>{p.clienteNome} · </>}
             <strong>Salvar</strong> mantém o número {p.numeroCompleto}; <strong>Salvar como {proximoNumero}</strong> gera uma nova revisão.
           </p>
         </div>
-        <Link href={`/propostas/${p.propostaId}`} className="h-9 px-4 rounded-lg border border-border text-[13px] font-semibold text-muted-foreground hover:bg-muted flex items-center">
+        <Link href={`/propostas/${p.propostaId}`} className="h-9 px-4 rounded-lg border border-border text-small font-semibold text-muted-foreground hover:bg-muted flex items-center">
           Cancelar
         </Link>
         <button
           onClick={() => salvar(false)}
           disabled={salvando}
           title="Salva as alterações sem mudar o número da proposta"
-          className="h-9 px-4 rounded-lg border border-[#2C4F79] bg-card text-[#2C4F79] hover:bg-[#EFF6FF] disabled:opacity-50 text-[13px] font-semibold"
+          className="h-9 px-4 rounded-lg border border-seibt-navy bg-card text-seibt-navy dark:text-[#85acd9] hover:bg-seibt-blue-light dark:bg-[#2a3c52] disabled:opacity-50 text-small font-semibold"
         >
           {salvando ? "Salvando..." : "Salvar"}
         </button>
@@ -260,7 +260,7 @@ export function EditarPropostaForm(p: Props) {
           onClick={() => salvar(true)}
           disabled={salvando}
           title="Salva como nova revisão da proposta (próxima letra)"
-          className="h-9 px-4 rounded-lg bg-[#2C4F79] hover:bg-[#1E3A5F] disabled:opacity-50 text-white text-[13px] font-semibold"
+          className="h-9 px-4 rounded-lg bg-seibt-navy hover:bg-seibt-navy-dark disabled:opacity-50 text-white text-small font-semibold"
         >
           {salvando ? "Salvando..." : `Salvar como ${proximoNumero}`}
         </button>
@@ -268,7 +268,7 @@ export function EditarPropostaForm(p: Props) {
 
       <div className="p-7 flex flex-col gap-5 max-w-[1200px]">
         {erro && (
-          <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] text-red-700">
+          <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-caption text-red-700">
             <AlertCircle className="h-4 w-4 shrink-0" /> {erro}
           </div>
         )}
@@ -276,14 +276,14 @@ export function EditarPropostaForm(p: Props) {
         {/* Itens */}
         <div className="bg-card border border-border rounded-xl overflow-hidden">
           <div className="px-5 py-3.5 border-b border-border flex items-center justify-between">
-            <p className="text-[13px] font-semibold text-foreground">Itens <span className="ml-1 text-[11px] text-muted-foreground">({itens.length})</span></p>
-            <p className="text-[11px] text-muted-foreground">O desconto é aplicado sobre o preço de tabela do item.</p>
+            <p className="text-small font-semibold text-foreground">Itens <span className="ml-1 text-caption text-muted-foreground">({itens.length})</span></p>
+            <p className="text-caption text-muted-foreground">O desconto é aplicado sobre o preço de tabela do item.</p>
           </div>
           <table className="w-full">
             <thead>
               <tr className="bg-muted/40">
                 {["", "Descrição", "Qtd", "Preço tabela", "Desc. %", "Acrésc. %", "Preço final", "IPI", "Total c/ IPI", ""].map((h, i) => (
-                  <th key={i} className="px-2.5 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-muted-foreground border-b border-border">{h}</th>
+                  <th key={i} className="px-2.5 py-2 text-left text-caption font-semibold uppercase tracking-wide text-muted-foreground border-b border-border">{h}</th>
                 ))}
               </tr>
             </thead>
@@ -293,7 +293,7 @@ export function EditarPropostaForm(p: Props) {
                   <td className="px-1.5 py-2 w-[34px]">
                     <div className="flex flex-col items-center text-muted-foreground">
                       <ControleOrdem alcaProps={arrasto.propsAlca(it.chave)} indice={idx} total={itens.length} onSubir={() => mover(idx, -1)} onDescer={() => mover(idx, 1)} />
-                      <span className="text-[10px]">{String(idx + 1).padStart(2, "0")}</span>
+                      <span className="text-caption">{String(idx + 1).padStart(2, "0")}</span>
                       <button
                         type="button"
                         onClick={() => setItens((prev) => prev.map((x) => ({ ...x, destaque: x.chave === it.chave })))}
@@ -310,7 +310,7 @@ export function EditarPropostaForm(p: Props) {
                     <button
                       type="button"
                       onClick={() => alterar(it.chave, { textoAberto: !it.textoAberto })}
-                      className="mt-1 inline-flex items-center gap-1 text-[11px] text-[#2074B9] hover:underline"
+                      className="mt-1 inline-flex items-center gap-1 text-caption text-seibt-blue hover:underline"
                     >
                       <FileText className="h-3 w-3" />
                       {it.textoAberto ? "Fechar texto do item" : it.observacao ? "Editar texto do item (vai no Word)" : "Adicionar texto ao item"}
@@ -320,11 +320,11 @@ export function EditarPropostaForm(p: Props) {
                         value={it.observacao ?? ""}
                         onChange={(e) => alterar(it.chave, { observacao: e.target.value })}
                         rows={12}
-                        className={`${areaCls} mt-1.5 font-mono text-[11px]`}
+                        className={`${areaCls} mt-1.5 font-mono text-caption`}
                       />
                     )}
                     {it.textoAberto && (
-                      <p className="mt-1 text-[11px] text-muted-foreground">
+                      <p className="mt-1 text-caption text-muted-foreground">
                         Dica: linhas em branco logo antes de &quot;Especificações Técnicas&quot; empurram a tabela para a próxima folha do Word (use quando ela ficaria cortada no fim da página).
                       </p>
                     )}
@@ -332,13 +332,13 @@ export function EditarPropostaForm(p: Props) {
                   <td className="px-2.5 py-2 w-[70px]">
                     <input type="number" min={1} value={it.quantidade} onChange={(e) => alterar(it.chave, { quantidade: Math.max(1, Math.round(numero(e.target.value))) })} className={`${inputCls} text-center`} />
                   </td>
-                  <td className="px-2.5 py-2 w-[120px] font-mono text-[12px] text-muted-foreground pt-3.5">{formatCurrency(it.preco_tabela)}</td>
+                  <td className="px-2.5 py-2 w-[120px] font-mono text-caption text-muted-foreground pt-3.5">{formatCurrency(it.preco_tabela)}</td>
                   <td className="px-2.5 py-2 w-[80px]">
                     <input
                       type="number" min={0} max={100} step={0.5}
                       value={it.desconto_pct}
                       onChange={(e) => { const v = Math.min(100, Math.max(0, numero(e.target.value))); alterar(it.chave, v > 0 ? { desconto_pct: v, acrescimo_pct: 0 } : { desconto_pct: v }); }}
-                      className={`${inputCls} text-center ${it.desconto_pct > 0 ? "border-[#16A34A] text-[#15803D] font-semibold" : ""}`}
+                      className={`${inputCls} text-center ${it.desconto_pct > 0 ? "border-[#16A34A] text-success-text dark:text-green-300 font-semibold" : ""}`}
                     />
                   </td>
                   <td className="px-2.5 py-2 w-[80px]">
@@ -347,10 +347,10 @@ export function EditarPropostaForm(p: Props) {
                       value={it.acrescimo_pct}
                       title="Margem sobre o preço de tabela. O cliente vê só o preço final; a % aparece no Word interno."
                       onChange={(e) => { const v = Math.min(1000, Math.max(0, numero(e.target.value))); alterar(it.chave, v > 0 ? { acrescimo_pct: v, desconto_pct: 0 } : { acrescimo_pct: v }); }}
-                      className={`${inputCls} text-center ${it.acrescimo_pct > 0 ? "border-[#D97706] text-[#B45309] font-semibold" : ""}`}
+                      className={`${inputCls} text-center ${it.acrescimo_pct > 0 ? "border-[#D97706] text-warning-text dark:text-amber-300 font-semibold" : ""}`}
                     />
                   </td>
-                  <td className="px-2.5 py-2 w-[120px] font-mono text-[12px] font-semibold pt-3.5">{formatCurrency(preco)}</td>
+                  <td className="px-2.5 py-2 w-[120px] font-mono text-caption font-semibold pt-3.5">{formatCurrency(preco)}</td>
                   <td className="px-2.5 py-2 w-[80px]">
                     <input
                       type="number" min={0} max={100} step={0.5}
@@ -360,7 +360,7 @@ export function EditarPropostaForm(p: Props) {
                       className={`${inputCls} text-center ${it.ipi_pct > 0 ? "font-semibold" : "text-muted-foreground"}`}
                     />
                   </td>
-                  <td className="px-2.5 py-2 w-[130px] font-mono text-[12px] font-bold pt-3.5">{formatCurrency(totalItem)}</td>
+                  <td className="px-2.5 py-2 w-[130px] font-mono text-caption font-bold pt-3.5">{formatCurrency(totalItem)}</td>
                   <td className="px-2 py-2 w-[36px] pt-3">
                     <button type="button" onClick={() => setItens((prev) => prev.filter((x) => x.chave !== it.chave))} className="text-muted-foreground hover:text-red-600" title="Remover item">
                       <Trash2 className="h-4 w-4" />
@@ -371,12 +371,12 @@ export function EditarPropostaForm(p: Props) {
             </tbody>
             <tfoot>
               <tr className="bg-muted/20">
-                <td colSpan={8} className="px-3 py-2 text-right text-[11px] font-semibold text-muted-foreground">Subtotal s/ IPI</td>
-                <td colSpan={2} className="px-2.5 py-2 font-mono text-[12px] font-bold">{formatCurrency(subtotal)}</td>
+                <td colSpan={8} className="px-3 py-2 text-right text-caption font-semibold text-muted-foreground">Subtotal s/ IPI</td>
+                <td colSpan={2} className="px-2.5 py-2 font-mono text-caption font-bold">{formatCurrency(subtotal)}</td>
               </tr>
               <tr className="bg-muted/30">
-                <td colSpan={8} className="px-3 py-2 text-right text-[11px] font-semibold text-muted-foreground">Total c/ IPI</td>
-                <td colSpan={2} className="px-2.5 py-2 font-mono text-[13px] font-bold text-foreground">{formatCurrency(total)}</td>
+                <td colSpan={8} className="px-3 py-2 text-right text-caption font-semibold text-muted-foreground">Total c/ IPI</td>
+                <td colSpan={2} className="px-2.5 py-2 font-mono text-small font-bold text-foreground">{formatCurrency(total)}</td>
               </tr>
             </tfoot>
           </table>
@@ -397,10 +397,10 @@ export function EditarPropostaForm(p: Props) {
                       key={j.id}
                       type="button"
                       onClick={() => adicionarJogo(j)}
-                      className="w-full flex items-center justify-between gap-3 px-3 py-2 text-left text-[12px] hover:bg-muted border-b border-border last:border-0"
+                      className="w-full flex items-center justify-between gap-3 px-3 py-2 text-left text-caption hover:bg-muted border-b border-border last:border-0"
                     >
                       <span className="flex items-center gap-2 min-w-0">
-                        <Plus className="h-3.5 w-3.5 text-[#2074B9] shrink-0" />
+                        <Plus className="h-3.5 w-3.5 text-seibt-blue shrink-0" />
                         <span className="truncate"><strong>{j.equipamentoCodigo}</strong> · jogo {j.nome}{j.material ? ` (${j.material})` : ""} · {j.itens.length} linhas</span>
                       </span>
                       <span className="font-mono font-semibold shrink-0">{textoTotalJogo(j, formatCurrency)}</span>
@@ -408,7 +408,7 @@ export function EditarPropostaForm(p: Props) {
                   ))}
                 </div>
               )}
-              <p className="mt-1 text-[11px] text-muted-foreground">As linhas do jogo entram com o número de peças e o código, no formato do orçamento. Navalhas com jogo não aparecem na busca de itens abaixo.</p>
+              <p className="mt-1 text-caption text-muted-foreground">As linhas do jogo entram com o número de peças e o código, no formato do orçamento. Navalhas com jogo não aparecem na busca de itens abaixo.</p>
             </div>
           )}
 
@@ -426,16 +426,16 @@ export function EditarPropostaForm(p: Props) {
                   key={v}
                   type="button"
                   onClick={() => setTipoBusca(v)}
-                  className={`h-7 rounded-full border px-3 text-[11px] font-semibold ${tipoBusca === v ? "border-[#2C4F79] bg-[#2C4F79] text-white" : "border-border bg-card text-muted-foreground hover:bg-muted"}`}
+                  className={`h-7 rounded-full border px-3 text-caption font-semibold ${tipoBusca === v ? "border-seibt-navy bg-seibt-navy text-white" : "border-border bg-card text-muted-foreground hover:bg-muted"}`}
                 >
                   {r}
                 </button>
               ))}
             </div>
             {escolhendoPainel && (
-              <div className="mt-2 rounded-lg border border-[#93C5FD] bg-[#EFF6FF] p-3">
-                <p className="text-[12px] font-semibold text-foreground">Painel de {tituloComSeparador(escolhendoPainel.codigo)}</p>
-                <p className="mb-2 text-[11px] text-muted-foreground">O preço do painel soma no valor do equipamento e o texto do painel entra no Word.</p>
+              <div className="mt-2 rounded-lg border border-[#93C5FD] bg-seibt-blue-light dark:bg-[#2a3c52] p-3">
+                <p className="text-caption font-semibold text-foreground">Painel de {tituloComSeparador(escolhendoPainel.codigo)}</p>
+                <p className="mb-2 text-caption text-muted-foreground">O preço do painel soma no valor do equipamento e o texto do painel entra no Word.</p>
                 <div className="flex flex-wrap gap-2">
                   {(() => {
                     const rot = rotulosPainel(escolhendoPainel.linha);
@@ -445,12 +445,12 @@ export function EditarPropostaForm(p: Props) {
                       ...(Number(escolhendoPainel.preco_painel_380 ?? 0) > 0 ? [{ v: "380" as const, rotulo: rot.p380, preco: Number(escolhendoPainel.preco_painel_380) }] : []),
                     ];
                     return opcoes.map((o) => (
-                      <button key={o.rotulo} type="button" onClick={() => adicionar(escolhendoPainel, o.v)} className="h-8 rounded-lg border border-[#2C4F79] bg-card px-3 text-[12px] font-medium text-[#2C4F79] hover:bg-white">
+                      <button key={o.rotulo} type="button" onClick={() => adicionar(escolhendoPainel, o.v)} className="h-8 rounded-lg border border-seibt-navy bg-card px-3 text-caption font-medium text-seibt-navy dark:text-[#85acd9] hover:bg-white">
                         {o.rotulo}{o.preco != null ? ` (+ ${formatCurrency(o.preco)})` : ""}
                       </button>
                     ));
                   })()}
-                  <button type="button" onClick={() => setEscolhendoPainel(null)} className="h-8 rounded-lg px-3 text-[12px] text-muted-foreground hover:underline">Cancelar</button>
+                  <button type="button" onClick={() => setEscolhendoPainel(null)} className="h-8 rounded-lg px-3 text-caption text-muted-foreground hover:underline">Cancelar</button>
                 </div>
               </div>
             )}
@@ -461,25 +461,25 @@ export function EditarPropostaForm(p: Props) {
                     key={pr.id}
                     type="button"
                     onClick={() => clicouNoProduto(pr)}
-                    className="w-full flex items-center justify-between gap-3 px-3 py-2 text-left text-[12px] hover:bg-muted border-b border-border last:border-0"
+                    className="w-full flex items-center justify-between gap-3 px-3 py-2 text-left text-caption hover:bg-muted border-b border-border last:border-0"
                   >
                     <span className="flex items-center gap-2 min-w-0">
-                      <Plus className="h-3.5 w-3.5 text-[#2074B9] shrink-0" />
-                      <span className="font-mono text-[11px] text-muted-foreground shrink-0">{pr.codigo}</span>
+                      <Plus className="h-3.5 w-3.5 text-seibt-blue shrink-0" />
+                      <span className="font-mono text-caption text-muted-foreground shrink-0">{pr.codigo}</span>
                       <span className="truncate">{pr.categoria === "maquina" ? tituloComSeparador(pr.codigo) : pr.descricao}</span>
                     </span>
                     <span className="font-mono font-semibold shrink-0">{formatCurrency(pr.preco_brl ?? 0)}</span>
                   </button>
                 ))}
                 {totalResultados > resultados.length && (
-                  <p className="border-t border-border bg-muted/30 px-3 py-1.5 text-[11px] text-muted-foreground">
+                  <p className="border-t border-border bg-muted/30 px-3 py-1.5 text-caption text-muted-foreground">
                     Mostrando {resultados.length} de {totalResultados}. Digite mais do modelo ou use os filtros acima para achar o item.
                   </p>
                 )}
               </div>
             )}
             {busca.trim().length >= 2 && resultados.length === 0 && (
-              <p className="mt-2 text-[12px] text-muted-foreground">Nenhum produto encontrado.</p>
+              <p className="mt-2 text-caption text-muted-foreground">Nenhum produto encontrado.</p>
             )}
           </div>
         </div>
@@ -487,7 +487,7 @@ export function EditarPropostaForm(p: Props) {
         {/* Condições */}
         <div className="bg-card border border-border rounded-xl overflow-hidden">
           <div className="px-5 py-3.5 border-b border-border">
-            <p className="text-[13px] font-semibold text-foreground">Condições comerciais</p>
+            <p className="text-small font-semibold text-foreground">Condições comerciais</p>
           </div>
           <div className="px-5 py-4 grid grid-cols-3 gap-4">
             <div>
@@ -513,7 +513,7 @@ export function EditarPropostaForm(p: Props) {
         {checklist && (
           <div className="bg-card border border-border rounded-xl overflow-hidden">
             <div className="px-5 py-3.5 border-b border-border">
-              <p className="text-[13px] font-semibold text-foreground">Checklist técnico da aplicação</p>
+              <p className="text-small font-semibold text-foreground">Checklist técnico da aplicação</p>
             </div>
             <div className="px-5 py-4 grid grid-cols-3 gap-4">
               {([

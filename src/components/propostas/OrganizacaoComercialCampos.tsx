@@ -27,8 +27,8 @@ export function validarOrganizacao(v: OrganizacaoComercialValor): string | null 
   return null;
 }
 
-const rotulo = "text-[10px] font-semibold uppercase tracking-wide text-[#6B7B8D]";
-const campo = "h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 text-[13px] text-[#1A1A1A] outline-none focus:border-[#2074B9]";
+const rotulo = "text-caption font-semibold uppercase tracking-wide text-muted-foreground";
+const campo = "h-9 w-full rounded-lg border border-border bg-card px-3 text-small text-foreground outline-none focus:border-seibt-blue";
 
 /**
  * Mercado (Nacional/Exportação + país) e classificação (Principal/Complementar + proposta
@@ -97,7 +97,7 @@ export function OrganizacaoComercialCampos({
             <option value="">Nenhum (só eu acompanho)</option>
             {representantes.map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}
           </select>
-          <span className="text-[11px] text-muted-foreground">O representante escolhido passa a ver a proposta e pode registrar follow-ups.</span>
+          <span className="text-caption text-muted-foreground">O representante escolhido passa a ver a proposta e pode registrar follow-ups.</span>
         </label>
       )}
     </div>

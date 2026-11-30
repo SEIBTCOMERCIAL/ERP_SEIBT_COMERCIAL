@@ -20,7 +20,7 @@ export function RepresentanteProposta({
   const atual = representantes.find((r) => r.id === atualId);
 
   if (!podeEditar) {
-    return <p className="text-[13px] font-semibold text-foreground">{atual?.nome ?? "Sem representante"}</p>;
+    return <p className="text-small font-semibold text-foreground">{atual?.nome ?? "Sem representante"}</p>;
   }
 
   function trocar(valor: string) {
@@ -40,15 +40,15 @@ export function RepresentanteProposta({
           disabled={pendente}
           onChange={(e) => trocar(e.target.value)}
           aria-label="Representante que acompanha"
-          className="h-9 w-full rounded-lg border border-border bg-background px-3 text-[12px] text-foreground outline-none focus:border-[#2074B9] disabled:opacity-60"
+          className="h-9 w-full rounded-lg border border-border bg-background px-3 text-caption text-foreground outline-none focus:border-seibt-blue disabled:opacity-60"
         >
           <option value="">Sem representante</option>
           {representantes.map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}
         </select>
         {pendente && <Loader2 className="absolute right-8 top-2.5 h-4 w-4 animate-spin text-muted-foreground" />}
       </div>
-      <p className="text-[11px] text-muted-foreground">O representante escolhido passa a ver esta proposta e pode registrar follow-ups e anexos.</p>
-      {erro && <p className="rounded-lg border border-red-200 bg-red-50 p-2 text-[11px] text-red-700">{erro}</p>}
+      <p className="text-caption text-muted-foreground">O representante escolhido passa a ver esta proposta e pode registrar follow-ups e anexos.</p>
+      {erro && <p className="rounded-lg border border-red-200 bg-red-50 p-2 text-caption text-red-700">{erro}</p>}
     </div>
   );
 }

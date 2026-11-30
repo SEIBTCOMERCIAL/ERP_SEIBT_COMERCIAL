@@ -317,7 +317,7 @@ export default async function PropostasPage({ searchParams }: { searchParams: Se
           <span className="truncate">{rotuloFiltro(chave)}</span><X className="h-3 w-3 shrink-0 text-muted-foreground" />
         </Link>
       ))}
-      <Link href="/propostas" className="text-xs font-medium text-[#2074B9] hover:underline">Limpar tudo</Link>
+      <Link href="/propostas" className="text-xs font-medium text-seibt-blue hover:underline">Limpar tudo</Link>
     </>
   ) : null;
 
@@ -358,7 +358,7 @@ export default async function PropostasPage({ searchParams }: { searchParams: Se
               <Button variant="outline" className="h-9 gap-1.5 text-sm"><Hash className="h-4 w-4" />Gerar número</Button>
             </Link>
             <Link href="/propostas/nova">
-              <Button className="h-9 gap-1.5 bg-[#2C4F79] text-sm text-white hover:bg-[#1E3A5F]"><Plus className="h-4 w-4" />Nova proposta</Button>
+              <Button className="h-9 gap-1.5 bg-seibt-navy text-sm text-white hover:bg-seibt-navy-dark"><Plus className="h-4 w-4" />Nova proposta</Button>
             </Link>
           </>
         }
@@ -367,7 +367,7 @@ export default async function PropostasPage({ searchParams }: { searchParams: Se
             {filtrosAtivos.filter((c) => c !== "q").map((c) => <input key={c} type="hidden" name={c} value={String(searchParams[c])} />)}
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input name="q" defaultValue={searchParams.q} aria-label="Buscar propostas" placeholder="Cliente, CNPJ, nº ou produto..."
-              className="h-9 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-sm outline-none focus:border-[#2074B9]" />
+              className="h-9 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-sm outline-none focus:border-seibt-blue" />
           </form>
         }
         filtrosQtd={filtrosAvancadosQtd}
@@ -420,7 +420,7 @@ function Kpi({ label, value, hint, icon: Icon, alert = false, info }: { label: s
     <div className="rounded-xl border border-border bg-card p-3">
       <div className="flex items-center justify-between gap-1">
         <p className="flex items-center gap-0.5 text-xs font-semibold text-muted-foreground">{label}{info && <InfoBtn texto={info} titulo={`Como é calculado: ${label}`} />}</p>
-        <Icon className={`h-4 w-4 shrink-0 ${alert ? "text-red-500" : "text-[#2074B9]"}`} />
+        <Icon className={`h-4 w-4 shrink-0 ${alert ? "text-red-500" : "text-seibt-blue"}`} />
       </div>
       <p className={`mt-1 text-lg font-bold ${alert ? "text-red-600" : "text-foreground"}`}>{value}</p>
       <p className="mt-0.5 text-xs leading-snug text-muted-foreground">{hint}</p>
@@ -436,7 +436,7 @@ const ALERTA_LABELS: Record<string, string> = {
   qualquer: "Qualquer alerta", atrasado: "Follow-up atrasado", sem_acao: "Sem próxima ação", parado: "Sem movimentação", vencendo: "Validade próxima",
 };
 
-const campoCls = "h-10 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-[#2074B9]";
+const campoCls = "h-10 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-seibt-blue";
 
 function Campo({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
   return <label className="flex flex-col gap-1 text-xs font-semibold text-muted-foreground">{rotulo}{children}</label>;
@@ -505,7 +505,7 @@ function FiltrosPainel({ searchParams, vendedores, representantes }: { searchPar
         </div>
       </div>
       <div className="sticky bottom-0 flex gap-2 border-t border-border bg-background p-4">
-        <button type="submit" className="h-10 flex-1 rounded-lg bg-[#2C4F79] px-4 text-sm font-medium text-white hover:bg-[#1E3A5F]">Aplicar</button>
+        <button type="submit" className="h-10 flex-1 rounded-lg bg-seibt-navy px-4 text-sm font-medium text-white hover:bg-seibt-navy-dark">Aplicar</button>
         <Link href="/propostas" className="flex h-10 items-center rounded-lg border border-border px-4 text-sm font-medium text-foreground hover:bg-muted">Limpar</Link>
       </div>
     </form>
