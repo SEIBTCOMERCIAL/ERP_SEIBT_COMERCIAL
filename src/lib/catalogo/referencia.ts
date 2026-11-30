@@ -1,5 +1,6 @@
 // Referência de data do catálogo: quando foi gerado e quando os preços vigentes foram atualizados pela última vez.
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import type { Banco } from "@/lib/supabase/tipos";
 import { FUSO } from "@/lib/reajuste/regras";
 
 export interface ReferenciaCatalogo {
@@ -10,7 +11,7 @@ export interface ReferenciaCatalogo {
 }
 
 /** Último reajuste real (preço anterior preenchido): o preço inicial do cadastro não conta como atualização. */
-export async function carregarReferenciaCatalogo(supabase: any): Promise<ReferenciaCatalogo> {
+export async function carregarReferenciaCatalogo(supabase: Banco): Promise<ReferenciaCatalogo> {
   const geradoEm = new Date().toISOString();
   try {
     const { data } = await supabase.from("historico_precos").select("data_reajuste")

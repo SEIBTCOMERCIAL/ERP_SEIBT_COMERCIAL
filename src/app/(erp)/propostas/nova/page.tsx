@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { carregarPropostasPrincipais } from "@/lib/propostas/crm-servidor";
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { NovaPropostaForm } from "@/components/propostas/NovaPropostaForm";
 
 export const metadata: Metadata = { title: "Nova Proposta" };
@@ -10,8 +10,7 @@ export default async function NovaPropostaPage({
 }: {
   searchParams: { cliente_id?: string };
 }) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
 
   const { data: { user } } = await supabase.auth.getUser();
 

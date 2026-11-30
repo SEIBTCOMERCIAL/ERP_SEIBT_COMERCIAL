@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { carregarPropostasPrincipais, carregarRepresentantes } from "@/lib/propostas/crm-servidor";
 import { clientesRecentes } from "@/lib/clientes/carteira";
 import { GerarNumeroForm } from "@/components/propostas/GerarNumeroForm";
@@ -12,8 +12,7 @@ export const metadata: Metadata = { title: "Gerar número de proposta" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function GerarNumeroPage({ searchParams }: { searchParams: { cliente_id?: string } }) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const { data: { user } } = await supabase.auth.getUser();
   const idInicial = UUID.test(searchParams.cliente_id ?? "") ? searchParams.cliente_id! : null;
   const [recentes, inicialRes, propostasPrincipais, representantes] = await Promise.all([

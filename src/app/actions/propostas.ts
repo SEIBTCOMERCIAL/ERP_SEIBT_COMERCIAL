@@ -1,17 +1,18 @@
 "use server";
 
+import type { Banco } from "@/lib/supabase/tipos";
 import { revalidatePath } from "next/cache";
 import { registrarAuditoria } from "./auditoria";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { z } from "zod";
 import { carregarEtapas, carregarMotivos, inserirPropostaComOrganizacao, resolverRepresentante, usuarioAtual, validarPrincipal } from "@/lib/propostas/crm-servidor";
 import { AVISO_ESTRUTURA_CRM, STATUS_COM_MOTIVO, STATUS_EM_ACOMPANHAMENTO, STATUS_ENCERRADOS, categoriaMotivoDoStatus, faltaEstruturaCrm, negocioDe } from "@/lib/propostas/crm";
 import { etapaInicial, etapaSugeridaPorStatus, tipoEtapaDe } from "@/lib/propostas/funil";
 import { maiusculasNoFormulario } from "@/lib/texto/maiusculas";
+import { totalDaProposta, totalDoItem } from "@/lib/propostas/totais";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type SupabaseAny = any;
+type SupabaseAny = Banco;
 
 // ── Schemas ──────────────────────────────────────────────────────────────────
 
@@ -68,8 +69,7 @@ type ResultadoCriacao = { id: string; numero: string } | PropostaFormState;
 
 /** Cria a proposta com mercado, classificação e etapa inicial. Usada pela criação normal e pelo "Gerar número". */
 async function criarPropostaNucleo(formData: FormData): Promise<ResultadoCriacao> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { message: "Não autorizado" };
 
@@ -235,8 +235,7 @@ export async function atualizarStatusProposta(
   novoStatus: string,
   detalhes?: DetalhesStatus
 ) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const usuario = await usuarioAtual(supabase);
   if (!usuario) return { error: "Não autorizado." };
 
@@ -361,8 +360,7 @@ export async function moverPropostaEtapa(
   etapaId: string,
   detalhes?: DetalhesMoverEtapa
 ): Promise<{ error?: string; success?: boolean }> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const usuario = await usuarioAtual(supabase);
   if (!usuario) return { error: "Não autorizado." };
 
@@ -426,8 +424,7 @@ export async function moverPropostaEtapa(
 
 /** Administrador: dá uma etapa válida às propostas antigas que ficaram sem etapa (ou com etapa desativada). */
 export async function atribuirEtapasPendentes(): Promise<{ error?: string; atribuidas?: number }> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const usuario = await usuarioAtual(supabase);
   if (usuario?.perfil !== "admin") return { error: "Somente o administrador pode organizar as propostas antigas." };
 
@@ -463,8 +460,7 @@ export async function atualizarEtapaProposta(
   propostaId: string,
   etapaId: string | null
 ) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const { error } = await supabase
     .from("propostas")
     .update({ etapa_funil_id: etapaId })
@@ -479,8 +475,7 @@ export async function definirRepresentanteProposta(
   propostaId: string,
   representanteId: string | null
 ): Promise<{ error?: string; success?: boolean }> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const usuario = await usuarioAtual(supabase);
   if (!usuario) return { error: "Não autorizado." };
   // Quem troca o representante: administrador ou o vendedor interno responsável (a regra do banco confere de novo).
@@ -510,8 +505,7 @@ export async function transferirResponsavel(
   propostaId: string,
   novoResponsavelId: string
 ) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const { error } = await supabase
     .from("propostas")
     .update({ responsavel_id: novoResponsavelId })
@@ -525,8 +519,7 @@ export async function atualizarOrganizacaoProposta(
   _prev: OrganizacaoPropostaState,
   formData: FormData
 ): Promise<OrganizacaoPropostaState> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const propostaId = String(formData.get("proposta_id") ?? "");
   const mercado = String(formData.get("mercado") ?? "nacional");
   const paisDestino = String(formData.get("pais_destino") ?? "").trim();
@@ -574,8 +567,7 @@ export async function adicionarItem(
   _prev: PropostaFormState,
   formData: FormData
 ): Promise<PropostaFormState> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { message: "Não autorizado" };
 
@@ -593,7 +585,7 @@ export async function adicionarItem(
   if (!parsed.success) return { errors: parsed.error.flatten().fieldErrors };
 
   const d = parsed.data;
-  const total = d.quantidade * d.preco_unitario * (1 + d.ipi_pct / 100);
+  const total = totalDoItem(d.quantidade, d.preco_unitario, d.ipi_pct);
 
   // Pega a próxima ordem
   const { count } = await supabase
@@ -621,9 +613,7 @@ export async function adicionarItem(
     .select("total")
     .eq("proposta_id", d.proposta_id);
 
-  const valor_total = (itens ?? []).reduce(
-    (s: number, i: { total: number | null }) => s + (i.total ?? 0), 0
-  );
+  const valor_total = totalDaProposta(itens ?? []);
 
   await supabase
     .from("propostas")
@@ -635,8 +625,7 @@ export async function adicionarItem(
 }
 
 export async function removerItem(itemId: string, propostaId: string) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   await supabase.from("itens_proposta").delete().eq("id", itemId);
 
   const { data: itens } = await supabase
@@ -644,9 +633,7 @@ export async function removerItem(itemId: string, propostaId: string) {
     .select("total")
     .eq("proposta_id", propostaId);
 
-  const valor_total = (itens ?? []).reduce(
-    (s: number, i: { total: number | null }) => s + (i.total ?? 0), 0
-  );
+  const valor_total = totalDaProposta(itens ?? []);
 
   await supabase.from("propostas").update({ valor_total }).eq("id", propostaId);
   revalidatePath(`/propostas/${propostaId}`);
@@ -654,8 +641,7 @@ export async function removerItem(itemId: string, propostaId: string) {
 
 /** Somente administrador. A proposta sai do sistema (funil, listas e indicadores), mas os dados ficam guardados no banco. */
 export async function excluirProposta(propostaId: string): Promise<{ error?: string; success?: boolean }> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const usuario = await usuarioAtual(supabase);
   if (usuario?.perfil !== "admin") return { error: "Somente o administrador pode excluir propostas." };
 

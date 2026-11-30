@@ -1,6 +1,7 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import type { Database } from "@/types/database";
+import type { Banco } from "./tipos";
 
 export function createClient() {
   const cookieStore = cookies();
@@ -25,4 +26,9 @@ export function createClient() {
       },
     }
   );
+}
+
+/** Conexão com a sessão do usuário, sem os tipos parciais das tabelas (ver ./tipos). */
+export function conectarBanco(): Banco {
+  return createClient();
 }

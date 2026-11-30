@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { z } from "zod";
 import { STATUS_EM_ACOMPANHAMENTO } from "@/lib/propostas/crm";
 
@@ -27,8 +27,7 @@ export async function criarFollowup(
   _prev: FollowupFormState,
   formData: FormData
 ): Promise<FollowupFormState> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { message: "Não autorizado" };
 
@@ -94,8 +93,7 @@ export async function criarFollowup(
 }
 
 export async function excluirFollowup(followupId: string, propostaId: string) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   await supabase.from("followups").delete().eq("id", followupId);
   revalidatePath(`/propostas/${propostaId}`);
   revalidatePath("/agenda");

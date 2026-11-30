@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { moagemRotulo } from "@/lib/propostas/checklist";
 
@@ -7,8 +7,7 @@ export async function GET(
   _req: Request,
   { params }: { params: { propostaId: string } }
 ) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
 
   const [
     { data: proposta },

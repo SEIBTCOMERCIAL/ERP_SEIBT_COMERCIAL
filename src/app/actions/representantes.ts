@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { z } from "zod";
 
 const repSchema = z.object({
@@ -23,8 +23,7 @@ export async function criarRepresentante(
   _prev: RepresentanteFormState,
   formData: FormData
 ): Promise<RepresentanteFormState> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { message: "Não autorizado" };
 
@@ -62,8 +61,7 @@ export async function atualizarRepresentante(
   _prev: RepresentanteFormState,
   formData: FormData
 ): Promise<RepresentanteFormState> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { message: "Não autorizado" };
 
@@ -98,8 +96,7 @@ export async function atualizarRepresentante(
 }
 
 export async function toggleAtivoRepresentante(id: string, ativo: boolean): Promise<{ error?: string }> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Não autorizado" };
 

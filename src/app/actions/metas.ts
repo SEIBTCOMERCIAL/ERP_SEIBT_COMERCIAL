@@ -1,6 +1,6 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 
 export interface MetaFormState {
@@ -13,8 +13,7 @@ export async function salvarMeta(
   _prev: MetaFormState,
   formData: FormData
 ): Promise<MetaFormState> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
 
   const usuario_id = (formData.get("usuario_id") as string) || null;
   const mes = parseInt(formData.get("mes") as string);
@@ -43,8 +42,7 @@ export async function atualizarRealizado(
   _prev: MetaFormState,
   formData: FormData
 ): Promise<MetaFormState> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
 
   const usuario_id = formData.get("usuario_id") as string;
   const mes = parseInt(formData.get("mes") as string);

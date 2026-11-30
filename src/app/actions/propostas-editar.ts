@@ -2,12 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { moagemParaBanco } from "@/lib/propostas/checklist";
 import { numeroComRevisao, precoComAjuste, proximaRevisao } from "@/lib/propostas/revisao";
 import type { ChecklistInput } from "./propostas-pecas";
 import { faltaEstruturaCrm } from "@/lib/propostas/crm";
+import { totalDaProposta, totalDoItem } from "@/lib/propostas/totais";
 
 export interface ItemEdicao {
   produto_id: string | null;
@@ -42,8 +43,7 @@ export interface EdicaoPropostaInput {
  * revisão (SB01/2026 → SB01/2026 A → SB01/2026 B…); sem, só salva no número atual.
  */
 export async function salvarEdicaoProposta(input: EdicaoPropostaInput): Promise<{ error?: string }> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Não autorizado" };
 
@@ -84,7 +84,7 @@ export async function salvarEdicaoProposta(input: EdicaoPropostaInput): Promise<
       preco_tabela:   it.preco_tabela,
       preco_unitario: preco,
       ipi_pct:        it.ipi_pct,
-      total:          Math.round(it.quantidade) * preco * (1 + it.ipi_pct / 100),
+      total:          totalDoItem(Math.round(it.quantidade), preco, it.ipi_pct),
       ordem:          idx,
       opcional:       false,
       destaque:       Boolean(it.destaque),
@@ -109,7 +109,7 @@ export async function salvarEdicaoProposta(input: EdicaoPropostaInput): Promise<
     }
   }
 
-  const valor_total = novos.reduce((s, i) => s + i.total, 0);
+  const valor_total = totalDaProposta(novos);
   const { error: upErr } = await supabase
     .from("propostas")
     .update({

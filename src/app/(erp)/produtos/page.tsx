@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { ProdutosExplorador } from "@/components/produtos/ProdutosExplorador";
 import { lerFiltros } from "@/lib/produtos/regras";
 import { carregarNavegacao, listarProdutos } from "@/lib/produtos/servidor";
@@ -8,8 +8,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Produtos" };
 
 export default async function ProdutosPage({ searchParams }: { searchParams: Record<string, string | string[] | undefined> }) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const { data: { user } } = await supabase.auth.getUser();
   const { data: usuario } = user ? await supabase.from("usuarios").select("perfil").eq("id", user.id).single() : { data: null };
   const admin = usuario?.perfil === "admin";

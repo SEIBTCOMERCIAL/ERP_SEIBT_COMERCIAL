@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import * as Icons from "lucide-react";
 import { ChevronsLeft, ChevronsRight, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { NAV_GROUPS, type NavItem } from "./nav-config";
+import { gruposVisiveis } from "./nav-config";
 import type { Perfil } from "@/types/database";
 import { getInitials } from "@/lib/utils";
 
@@ -28,19 +28,7 @@ export interface SidebarProps {
 
 export function Sidebar({ usuario, recolhido = false, aberto = false, onAlternarRecolhido, onFechar }: SidebarProps) {
   const pathname = usePathname();
-  const pv = usuario.paginas_visiveis ?? [];
-
-  const visibleGroups = NAV_GROUPS
-    .filter((group) => {
-      if (group.requiresConfig && !usuario.pode_configurar) return false;
-      if (group.visibleFor && !group.visibleFor.includes(usuario.perfil)) return false;
-      if (pv.length > 0) return group.items.some((item: NavItem) => pv.includes(item.href));
-      return true;
-    })
-    .map((group) => ({
-      ...group,
-      items: pv.length > 0 ? group.items.filter((item: NavItem) => pv.includes(item.href)) : group.items,
-    }));
+  const visibleGroups = gruposVisiveis(usuario);
 
   // No modo recolhido (só no computador) os textos somem e ficam os ícones.
   const soNoAberto = recolhido ? "lg:hidden" : "";

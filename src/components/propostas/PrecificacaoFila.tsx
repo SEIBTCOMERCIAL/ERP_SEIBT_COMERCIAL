@@ -131,7 +131,7 @@ export function PrecificacaoFila({ solicitacoes }: { solicitacoes: any[] }) {
                       <p className="whitespace-pre-wrap text-body text-foreground">{s.especificacoes}</p>
                     </div>
                   )}
-                  {s.prazo_desejado && <p className="text-small text-muted-foreground">Prazo desejado: <strong className="font-medium text-foreground">{String(s.prazo_desejado).length === 10 ? String(s.prazo_desejado).split("-").reverse().join("/") : formatDate(s.prazo_desejado)}</strong></p>}
+                  {s.prazo_desejado && <p className="text-small text-muted-foreground">Prazo desejado: <strong className="font-medium text-foreground">{formatDate(s.prazo_desejado)}</strong></p>}
                   {s.status === "respondida" && (
                     <div className="rounded-lg border border-border bg-muted/40 px-4 py-3">
                       <p className="text-caption font-medium text-muted-foreground">Resposta da engenharia</p>

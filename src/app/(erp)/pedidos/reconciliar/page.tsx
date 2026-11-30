@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Search, AlertCircle, Check, CheckCircle, ChevronRight } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { PropostaTipoBadge } from "@/components/propostas/StatusBadge";
 import { STATUS_LABELS } from "@/lib/propostas/crm";
@@ -14,8 +14,7 @@ export default async function ReconciliarDEZPage({
 }: {
   searchParams: { numero?: string; erro?: string };
 }) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
 
   // Busca proposta pelo numero_completo (URL param)
   let proposta: {

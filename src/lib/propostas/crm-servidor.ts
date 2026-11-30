@@ -1,11 +1,11 @@
 // Regras do CRM que consultam o banco. Só para código de servidor (ações e páginas).
 
+import type { Banco } from "@/lib/supabase/tipos";
 import { AVISO_ESTRUTURA_CRM, MOTIVOS_PADRAO, STATUS_ENCERRADOS, faltaEstruturaCrm, type CategoriaMotivo, type Mercado, type MotivoOpcao, type Papel } from "./crm";
 import type { EtapaFunil } from "./funil";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type SupabaseAny = any;
+type SupabaseAny = Banco;
 
 export interface OrganizacaoComercialInput {
   mercado?: Mercado;

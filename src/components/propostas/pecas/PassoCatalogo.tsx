@@ -7,13 +7,13 @@ import type { Categoriaproduto, ProdutoComDetalhes } from "@/types/database";
 import { Aviso } from "@/components/ui/aviso";
 import { JogosNavalhaSecao } from "../JogosNavalhaSecao";
 import { campoCls, TituloPasso } from "../assistente/ui";
+import { formatCurrency } from "@/lib/utils";
 
 export const CATEGORIAS_PECA: { label: string; value: Categoriaproduto | "todos" }[] = [
   { label: "Todos", value: "todos" }, { label: "Navalhas", value: "navalha" }, { label: "Peneiras", value: "peneira" },
   { label: "Rolamentos", value: "rolamento" }, { label: "Parafusos", value: "parafuso" }, { label: "Rotores", value: "rotor" }, { label: "Outros", value: "outro" },
 ];
 
-const fmtBRL = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 /** Passo 3: catálogo de peças do modelo, jogos de navalhas e quantidade de cada item. */
 export function PassoCatalogo(p: {
@@ -67,7 +67,7 @@ export function PassoCatalogo(p: {
                     {prod.specs && <p className="text-caption text-muted-foreground">{Object.entries(prod.specs as Record<string, unknown>).slice(0, 2).map(([, v]) => String(v)).join(" · ")}</p>}
                   </td>
                   <td className="px-3 py-2.5 text-caption text-muted-foreground">{prod.modelos_compat.slice(0, 2).join(", ") || "—"}</td>
-                  <td className="px-3 py-2.5 text-right font-mono tabular-nums">{p.moeda === "BRL" ? fmtBRL(preco) : `$${preco.toFixed(2)}`}</td>
+                  <td className="px-3 py-2.5 text-right font-mono tabular-nums">{p.moeda === "BRL" ? formatCurrency(preco) : `$${preco.toFixed(2)}`}</td>
                   <td className="px-3 py-2.5 text-right text-muted-foreground">{prod.ipi_pct.toFixed(2)}%</td>
                   <td className="px-3 py-2.5">
                     <div className="flex items-center justify-center gap-2">

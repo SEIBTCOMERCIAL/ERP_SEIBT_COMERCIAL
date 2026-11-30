@@ -7,8 +7,8 @@ import { Aviso } from "@/components/ui/aviso";
 import { ControleOrdem, type useArrastarLinhas } from "../useArrastarLinhas";
 import { OrganizacaoComercialCampos, type OrganizacaoComercialValor } from "../OrganizacaoComercialCampos";
 import { areaCls, campoCls, cartaoCls, rotuloCls, TituloPasso } from "../assistente/ui";
+import { formatCurrency } from "@/lib/utils";
 
-const fmtBRL = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 /** Passo 4: revisão dos itens (ordem, desconto/acréscimo), organização comercial e condições. */
 export function PassoRevisao(p: {
@@ -44,7 +44,7 @@ export function PassoRevisao(p: {
               <ControleOrdem alcaProps={p.arrasto.propsAlca(chave)} indice={idx} total={p.cart.length} onSubir={() => p.aoMoverIndice(idx, -1)} onDescer={() => p.aoMoverIndice(idx, 1)} />
               <div className="min-w-0 flex-1">
                 <p className="text-body font-medium text-foreground">{item.descricao}</p>
-                <p className="text-caption text-muted-foreground">Cód. {item.codigo} · {item.quantidade}× {fmtBRL(item.preco_unitario)} · IPI {item.ipi_pct.toFixed(2)}%</p>
+                <p className="text-caption text-muted-foreground">Cód. {item.codigo} · {item.quantidade}× {formatCurrency(item.preco_unitario)} · IPI {item.ipi_pct.toFixed(2)}%</p>
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-3">
                 <label className="flex items-center gap-1.5 text-caption text-muted-foreground">Desc. %
@@ -55,7 +55,7 @@ export function PassoRevisao(p: {
                   <input type="number" min={0} max={1000} step={0.5} value={item.acrescimo_pct ?? 0} onChange={(e) => p.aoAcrescimo(chave, Number(e.target.value.replace(",", ".")) || 0)}
                     className={`${pct} ${(item.acrescimo_pct ?? 0) > 0 ? "border-amber-600" : "border-border"}`} />
                 </label>
-                <span className="w-28 text-right font-mono text-body font-medium tabular-nums">{fmtBRL(preco(item) * item.quantidade)}</span>
+                <span className="w-28 text-right font-mono text-body font-medium tabular-nums">{formatCurrency(preco(item) * item.quantidade)}</span>
               </div>
             </div>
           );

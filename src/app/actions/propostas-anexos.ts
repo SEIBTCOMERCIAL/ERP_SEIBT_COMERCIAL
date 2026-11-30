@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { randomUUID } from "crypto";
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AVISO_ESTRUTURA_CRM, faltaEstruturaCrm } from "@/lib/propostas/crm";
 import { registrarHistorico, usuarioAtual } from "@/lib/propostas/crm-servidor";
@@ -24,8 +24,7 @@ function nomeSeguro(nome: string) {
 
 /** Confere se o usuário enxerga a proposta (a regra de acesso da proposta vale também para os anexos). */
 async function podeAcessarProposta(propostaId: string) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const usuario = await usuarioAtual(supabase);
   if (!usuario) return { erro: "Não autorizado." as const };
   const { data } = await supabase.from("propostas").select("id").eq("id", propostaId).is("deleted_at", null).maybeSingle();
@@ -98,8 +97,7 @@ export async function registrarAnexo(dados: RegistroAnexo): Promise<{ error?: st
 }
 
 export async function excluirAnexo(anexoId: string): Promise<{ error?: string; success?: boolean }> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const usuario = await usuarioAtual(supabase);
   if (!usuario) return { error: "Não autorizado." };
 

@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { EquipamentoPagina } from "@/components/produtos/equipamento/EquipamentoPagina";
 import { carregarJogosDoEquipamento } from "@/lib/propostas/jogos-servidor";
 import { hojeSaoPaulo } from "@/lib/reajuste/regras";
@@ -17,8 +17,7 @@ function voltarSeguro(v: string | string[] | undefined): string {
 export default async function EquipamentoPage({ params, searchParams }: {
   params: { id: string; eqId: string }; searchParams: Record<string, string | string[] | undefined>;
 }) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   if (!ehUuid(params.id) || !ehUuid(params.eqId)) notFound();
 
   const { data: { user } } = await supabase.auth.getUser();

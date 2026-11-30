@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { buscarTodos } from "@/lib/supabase/buscar-todos";
 import { EditarPropostaForm, type ProdutoParaAdicionar } from "@/components/propostas/EditarPropostaForm";
 import type { ItemEdicao } from "@/app/actions/propostas-editar";
@@ -11,8 +11,7 @@ import { carregarJogosParaCotacao } from "@/lib/propostas/jogos-servidor";
 export const dynamic = "force-dynamic";
 
 export default async function EditarPropostaPage({ params }: { params: { id: string } }) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
 
   const [{ data: proposta }, { data: itens }, { data: checklist }, rawProdutos] = await Promise.all([
     supabase

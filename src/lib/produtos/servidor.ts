@@ -1,6 +1,6 @@
 // Consultas e tradução de erros de Produtos (somente servidor). Usa sempre o cliente com a sessão do usuário:
 // as regras de acesso do banco continuam valendo.
-/* eslint-disable @typescript-eslint/no-explicit-any */
+import type { Banco } from "@/lib/supabase/tipos";
 import { buscarTodos } from "@/lib/supabase/buscar-todos";
 import { listarPendencias, sanitizarBusca, situacaoDoProduto, TAMANHO_PAGINA_PRODUTOS, type FiltrosProdutos } from "./regras";
 import type {
@@ -54,7 +54,7 @@ export const falha = (error: { code?: string; message?: string } | null | undefi
 
 // ─── Navegação (famílias, linhas, categorias e contagens) ──────────────────────
 
-export async function carregarNavegacao(supabase: any): Promise<Navegacao> {
+export async function carregarNavegacao(supabase: Banco): Promise<Navegacao> {
   const [linhas, categorias, contagens] = await Promise.all([
     supabase.from("linhas").select("id, nome, ordem, grupo, grupo_ordem").order("grupo_ordem").order("ordem").order("nome"),
     supabase.from("categorias_peca").select("id, nome, ordem").order("ordem").order("nome"),
@@ -75,7 +75,7 @@ export async function carregarNavegacao(supabase: any): Promise<Navegacao> {
     // Sem a migração 034: contagem simples (só totais), em páginas para não truncar em 1.000 linhas.
     const leves = await buscarTodos((de, ate) => supabase.from("produtos").select("id, categoria, linha_id, categoria_peca_id, status")
       .is("deleted_at", null).order("id").range(de, ate));
-    for (const p of leves as any[]) {
+    for (const p of leves) {
       const chave = p.categoria === "maquina" && p.linha_id ? `linha:${p.linha_id}` : p.categoria_peca_id ? `categoria:${p.categoria_peca_id}` : null;
       if (!chave) continue;
       const c = mapa.get(chave) ?? { ...VAZIA };
@@ -85,11 +85,11 @@ export async function carregarNavegacao(supabase: any): Promise<Navegacao> {
     }
   }
   return {
-    linhas: (linhas.data ?? []).map((l: any): LinhaNav => ({
+    linhas: ((linhas.data ?? []) as Array<{ id: string; nome: string; ordem: number | null; grupo: string | null; grupo_ordem: number | null }>).map((l): LinhaNav => ({
       id: l.id, nome: l.nome, ordem: l.ordem ?? 0, familia: l.grupo ?? null, familia_ordem: l.grupo ? l.grupo_ordem ?? 99 : 999,
       contagem: mapa.get(`linha:${l.id}`) ?? { ...VAZIA },
     })),
-    categorias: (categorias.data ?? []).map((c: any): CategoriaNav => ({
+    categorias: ((categorias.data ?? []) as Array<{ id: string; nome: string; ordem: number | null }>).map((c): CategoriaNav => ({
       id: c.id, nome: c.nome, ordem: c.ordem ?? 0, contagem: mapa.get(`categoria:${c.id}`) ?? { ...VAZIA },
     })),
   };
@@ -100,7 +100,18 @@ export async function carregarNavegacao(supabase: any): Promise<Navegacao> {
 const COLUNAS_VISAO = "id, codigo, descricao, modelo, categoria, linha_id, linha_nome, familia, categoria_peca_id, categoria_peca_nome, status, ativo, deleted_at, preco_brl, preco_painel_220, preco_painel_380, ipi_pct, foto_url, solicitar_engenharia, potencia_motor, atualizado_em, sem_foto, sem_preco, ficha_total, ficha_preenchidos, sem_vinculo";
 const COLUNAS_TABELA = "id, codigo, descricao, modelo, categoria, linha_id, categoria_peca_id, status, ativo, deleted_at, preco_brl, preco_painel_220, preco_painel_380, ipi_pct, foto_url, solicitar_engenharia, potencia_motor, atualizado_em";
 
-function paraLista(r: any): ProdutoLista {
+/** Linha lida de produtos_resumo (ou de produtos, sem os campos de pendência). */
+type Num = number | string | null;
+interface ProdutoResumoBruto {
+  id: string; codigo: string; descricao: string | null; modelo: string | null; categoria: string;
+  linha_id: string | null; linha_nome?: string | null; familia?: string | null; categoria_peca_id: string | null; categoria_peca_nome?: string | null;
+  status: string | null; ativo: boolean | null; deleted_at: string | null;
+  preco_brl: Num; preco_painel_220: Num; preco_painel_380: Num; ipi_pct: Num; foto_url: string | null; solicitar_engenharia: boolean | null;
+  potencia_motor: string | null; atualizado_em: string | null;
+  sem_foto?: boolean; sem_preco?: boolean; ficha_total?: Num; ficha_preenchidos?: Num; sem_vinculo?: boolean;
+}
+
+function paraLista(r: ProdutoResumoBruto): ProdutoLista {
   const tipo = r.categoria === "maquina" ? "maquina" : "peca";
   const foto = r.foto_url ?? null;
   return {
@@ -118,7 +129,7 @@ function paraLista(r: any): ProdutoLista {
   };
 }
 
-export async function listarProdutos(supabase: any, f: FiltrosProdutos): Promise<RespostaListaProdutos> {
+export async function listarProdutos(supabase: Banco, f: FiltrosProdutos): Promise<RespostaListaProdutos> {
   const consulta = (fonte: "produtos_resumo" | "produtos") => {
     const visao = fonte === "produtos_resumo";
     let q = supabase.from(fonte).select(visao ? COLUNAS_VISAO : COLUNAS_TABELA, { count: "exact" }).is("deleted_at", null);
@@ -167,7 +178,7 @@ export async function listarProdutos(supabase: any, f: FiltrosProdutos): Promise
 
 const PRAZO_URL_ASSINADA_SEGUNDOS = 60 * 30;
 
-export async function carregarArquivos(supabase: any, produtoId: string, fotoPrincipal: string | null): Promise<ArquivoProduto[]> {
+export async function carregarArquivos(supabase: Banco, produtoId: string, fotoPrincipal: string | null): Promise<ArquivoProduto[]> {
   const { data, error } = await supabase.from("produto_arquivos")
     .select("id, tipo, nome, url, storage_path, bucket, ordem").eq("produto_id", produtoId).order("ordem").order("criado_em");
   if (error) throw error;
@@ -192,7 +203,7 @@ export type CarregarEquipamento =
   | { tipo: "outra_linha"; linhaCorreta: string }
   | { tipo: "inexistente" };
 
-export async function carregarEquipamento(supabase: any, linhaId: string, eqId: string): Promise<CarregarEquipamento> {
+export async function carregarEquipamento(supabase: Banco, linhaId: string, eqId: string): Promise<CarregarEquipamento> {
   const { data: p, error } = await supabase.from("produtos")
     .select("id, codigo, descricao, descricao_painel, potencia_motor, ncm, preco_brl, preco_painel_220, preco_painel_380, solicitar_engenharia, specs, foto_url, status, ativo, deleted_at, atualizado_em, categoria, linha_id")
     .eq("id", eqId).maybeSingle();
@@ -213,22 +224,22 @@ export async function carregarEquipamento(supabase: any, linhaId: string, eqId: 
 }
 
 /** Contagem de peças vinculadas por categoria (sem carregar as peças). */
-export async function contarVinculosPorCategoria(supabase: any, eqId: string): Promise<Record<string, number>> {
+export async function contarVinculosPorCategoria(supabase: Banco, eqId: string): Promise<Record<string, number>> {
   const dados = await buscarTodos((de, ate) => supabase.from("compatibilidades_equip")
     .select("id, peca:peca_id(categoria_peca_id, deleted_at)").eq("equipamento_id", eqId).order("id").range(de, ate));
   const mapa: Record<string, number> = {};
-  for (const v of dados as any[]) {
+  for (const v of dados) {
     if (!v.peca?.categoria_peca_id || v.peca.deleted_at) continue;
     mapa[v.peca.categoria_peca_id] = (mapa[v.peca.categoria_peca_id] ?? 0) + 1;
   }
   return mapa;
 }
 
-export async function listarVinculosDaCategoria(supabase: any, eqId: string, categoriaId: string): Promise<VinculoPeca[]> {
+export async function listarVinculosDaCategoria(supabase: Banco, eqId: string, categoriaId: string): Promise<VinculoPeca[]> {
   const dados = await buscarTodos((de, ate) => supabase.from("compatibilidades_equip")
     .select("id, quantidade, peca:peca_id(id, codigo, descricao, preco_brl, ipi_pct, categoria_peca_id, furo_diametro, observacao, atualizado_em, status, ativo, deleted_at)")
     .eq("equipamento_id", eqId).order("id").range(de, ate));
-  const doGrupo = (dados as any[]).filter((v) => v.peca && !v.peca.deleted_at && v.peca.categoria_peca_id === categoriaId);
+  const doGrupo = (dados).filter((v) => v.peca && !v.peca.deleted_at && v.peca.categoria_peca_id === categoriaId);
   const ids = doGrupo.map((v) => v.peca.id as string);
   const usando = new Map<string, number>();
   if (ids.length) {
@@ -248,22 +259,25 @@ export async function listarVinculosDaCategoria(supabase: any, eqId: string, cat
 }
 
 /** Busca no servidor (nada de carregar o catálogo de peças inteiro): peças ainda não vinculadas ao equipamento. */
-export async function buscarPecasDisponiveis(supabase: any, eqId: string, termo: string, categoriaId: string | null): Promise<PecaBusca[]> {
+export async function buscarPecasDisponiveis(supabase: Banco, eqId: string, termo: string, categoriaId: string | null): Promise<PecaBusca[]> {
   const jaVinculadas = await buscarTodos((de, ate) => supabase.from("compatibilidades_equip").select("id, peca_id").eq("equipamento_id", eqId).order("id").range(de, ate));
-  const excluir = new Set((jaVinculadas as any[]).map((v) => v.peca_id as string));
+  const excluir = new Set((jaVinculadas).map((v) => v.peca_id as string));
   let q = supabase.from("produtos").select("id, codigo, descricao, preco_brl, ipi_pct, categoria_peca_id, categoria_peca:categorias_peca(nome)")
     .is("deleted_at", null).eq("status", "ativo").not("categoria_peca_id", "is", null);
   if (categoriaId) q = q.eq("categoria_peca_id", categoriaId);
   for (const palavra of sanitizarBusca(termo).split(" ").filter(Boolean)) q = q.or(`codigo.ilike.%${palavra}%,descricao.ilike.%${palavra}%`);
   const { data, error } = await q.order("codigo").limit(60);
   if (error) throw error;
-  return (data ?? []).filter((p: any) => !excluir.has(p.id)).slice(0, 30).map((p: any): PecaBusca => ({
+  const pecas = (data ?? []) as Array<{ id: string; codigo: string; descricao: string | null; preco_brl: Num; ipi_pct: Num; categoria_peca_id: string; categoria_peca: { nome: string } | null }>;
+  return pecas.filter((p) => !excluir.has(p.id)).slice(0, 30).map((p): PecaBusca => ({
     id: p.id, codigo: p.codigo, descricao: p.descricao ?? "", preco_brl: num(p.preco_brl), ipi_pct: num(p.ipi_pct) ?? 0,
     categoria_peca_id: p.categoria_peca_id, categoria_peca_nome: p.categoria_peca?.nome ?? null,
   }));
 }
 
-export async function carregarPeca(supabase: any, id: string): Promise<PecaDetalhe | null> {
+interface VinculoEquip { id: string; quantidade: number | null; equipamento: { id: string; codigo: string; linha_id: string | null; deleted_at: string | null; linha: { nome: string } | null } | null }
+
+export async function carregarPeca(supabase: Banco, id: string): Promise<PecaDetalhe | null> {
   const { data: p, error } = await supabase.from("produtos")
     .select("id, codigo, descricao, preco_brl, ipi_pct, ncm, furo_diametro, observacao, categoria_peca_id, status, ativo, deleted_at, atualizado_em, categoria_peca:categorias_peca(nome)")
     .eq("id", id).maybeSingle();
@@ -275,9 +289,9 @@ export async function carregarPeca(supabase: any, id: string): Promise<PecaDetal
     id: p.id, codigo: p.codigo, descricao: p.descricao ?? "", preco_brl: num(p.preco_brl), ipi_pct: num(p.ipi_pct) ?? 0, ncm: p.ncm ?? null,
     furo_diametro: p.furo_diametro ?? null, observacao: p.observacao ?? null, categoria_peca_id: p.categoria_peca_id,
     categoria_peca_nome: p.categoria_peca?.nome ?? null, situacao: situacaoDoProduto(p), versao: p.atualizado_em ?? null,
-    equipamentos: (vs ?? []).filter((v: any) => v.equipamento && !v.equipamento.deleted_at).map((v: any) => ({
+    equipamentos: ((vs ?? []) as VinculoEquip[]).filter((v): v is VinculoEquip & { equipamento: NonNullable<VinculoEquip["equipamento"]> } => Boolean(v.equipamento && !v.equipamento.deleted_at)).map((v) => ({
       vinculo_id: v.id, equipamento_id: v.equipamento.id, codigo: v.equipamento.codigo, linha_id: v.equipamento.linha_id ?? null,
       linha_nome: v.equipamento.linha?.nome ?? null, quantidade: v.quantidade ?? 1,
-    })).sort((a: any, b: any) => a.codigo.localeCompare(b.codigo, "pt-BR", { numeric: true })),
+    })).sort((a, b) => a.codigo.localeCompare(b.codigo, "pt-BR", { numeric: true })),
   };
 }

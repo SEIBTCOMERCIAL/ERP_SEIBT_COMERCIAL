@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { buscarTodos } from "@/lib/supabase/buscar-todos";
 import { carregarPropostasPrincipais, carregarRepresentantes } from "@/lib/propostas/crm-servidor";
 import { carregarJogosParaCotacao } from "@/lib/propostas/jogos-servidor";
@@ -8,8 +8,7 @@ import type { ProdutoComDetalhes } from "@/types/database";
 export const dynamic = "force-dynamic";
 
 export default async function NovaPropostaPecasPage() {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
 
   const [
     { data: rawClientes },

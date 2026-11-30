@@ -5,7 +5,7 @@ import { ChevronRight, ClipboardCheck, Edit, ExternalLink, MoreHorizontal, Snowf
 import { Aviso } from "@/components/ui/aviso";
 import { Marcador, type TomMarcador } from "@/components/ui/marcador";
 import { botaoPrimario } from "@/components/ui/estilos";
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { formatCNPJ, formatCurrency, formatDate } from "@/lib/utils";
 import { PropostaStatusBadge, TemperaturaBadge } from "@/components/propostas/StatusBadge";
 import { EtapaDropdown, StatusDropdown, TransferirDropdown } from "@/components/propostas/AcoesPropostaClient";
@@ -30,8 +30,7 @@ import { hojeISO, diasAte } from "@/lib/propostas/alertas";
 import { DIAS_ALERTA_VALIDADE } from "@/lib/propostas/crm";
 
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const { data } = await supabase.from("propostas").select("numero_completo").eq("id", params.id).single();
   return { title: data?.numero_completo ?? "Proposta" };
 }
@@ -87,8 +86,7 @@ function Campo({ rotulo, valor }: { rotulo: string; valor: React.ReactNode }) {
 }
 
 export default async function DetalhePropostaPage({ params, searchParams }: { params: { id: string }; searchParams: { aba?: string } }) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
 
   // Lê com todos os campos; se o banco ainda não tem os arquivos 022/024, tenta com menos campos.
   let propostaRaw: Record<string, unknown> | null = null;

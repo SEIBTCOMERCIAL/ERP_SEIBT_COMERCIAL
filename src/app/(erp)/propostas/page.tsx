@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AlertTriangle, Building2, CalendarClock, CircleDollarSign, Hash, Plus, Search, TrendingUp, X } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { KanbanBoard, type KanbanCard, type KanbanColuna } from "@/components/propostas/KanbanBoard";
 import { CabecalhoKanban } from "@/components/kanban/CabecalhoKanban";
@@ -128,8 +128,7 @@ function indicadoresPorMoeda(propostas: PropostaResumo[]) {
 }
 
 export default async function PropostasPage({ searchParams }: { searchParams: SearchParams }) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
 
   const consultaPropostas = (campos: string) => supabase.from("propostas")
     .select(campos, { count: "exact" })

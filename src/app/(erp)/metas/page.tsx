@@ -1,11 +1,10 @@
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { MetasGrid } from "@/components/metas/MetasGrid";
 
 export const dynamic = "force-dynamic";
 
 export default async function MetasPage() {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
 
   const hoje = new Date();
   const mesAtual = hoje.getMonth() + 1;

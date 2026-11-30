@@ -1,6 +1,6 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { revalidatePath } from "next/cache";
 import { registrarAuditoria } from "./auditoria";
@@ -24,8 +24,7 @@ export async function criarUsuario(
   if (!email || !nome || !perfil) return { error: "Email, nome e perfil são obrigatórios." };
 
   const admin = createAdminClient();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
 
   const senha = "Seibt@2026!";
 
@@ -77,8 +76,7 @@ export async function atualizarUsuario(
 
   if (!id || !nome || !perfil) return { error: "Dados inválidos." };
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
 
   const { error } = await supabase
     .from("usuarios")
@@ -99,8 +97,7 @@ export async function atualizarUsuario(
 }
 
 export async function toggleAtivoUsuario(id: string, ativo: boolean) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
 
   const { error } = await supabase
     .from("usuarios")

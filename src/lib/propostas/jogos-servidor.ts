@@ -1,9 +1,9 @@
 // Leitura dos jogos de navalhas no banco. Só para código de servidor (páginas e ações).
 
+import type { Banco } from "@/lib/supabase/tipos";
 import type { Jogo } from "./jogos-navalha";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type SupabaseAny = any;
+type SupabaseAny = Banco;
 
 const CAMPOS = `id, equipamento_id, nome, material, ativo, ordem,
   equipamento:produtos!jogos_navalha_equipamento_id_fkey(id, codigo, linha),

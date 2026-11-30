@@ -70,3 +70,22 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
 ];
+
+export interface UsuarioMenu { perfil: Perfil; pode_configurar: boolean; paginas_visiveis?: string[] | null }
+
+/** Grupos e itens do menu que o usuário vê: perfil do grupo, "Acesso às Configurações" e páginas escolhidas no cadastro
+ *  (lista vazia = padrão do perfil). */
+export function gruposVisiveis(usuario: UsuarioMenu, grupos: NavGroup[] = NAV_GROUPS): NavGroup[] {
+  const pv = usuario.paginas_visiveis ?? [];
+  return grupos
+    .filter((group) => {
+      if (group.requiresConfig && !usuario.pode_configurar) return false;
+      if (group.visibleFor && !group.visibleFor.includes(usuario.perfil)) return false;
+      if (pv.length > 0) return group.items.some((item) => pv.includes(item.href));
+      return true;
+    })
+    .map((group) => ({
+      ...group,
+      items: pv.length > 0 ? group.items.filter((item) => pv.includes(item.href)) : group.items,
+    }));
+}

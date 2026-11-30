@@ -1,6 +1,6 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 
 export interface FreteFormState {
@@ -14,8 +14,7 @@ export async function criarFicha(
   _prev: FreteFormState,
   formData: FormData
 ): Promise<FreteFormState> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
 
   const descricao_produto = (formData.get("descricao_produto") as string)?.trim();
   if (!descricao_produto) return { errors: { descricao_produto: "Obrigatório" } };

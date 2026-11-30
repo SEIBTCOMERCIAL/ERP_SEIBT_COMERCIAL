@@ -1,6 +1,7 @@
 import { Lock } from "lucide-react";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
-import { createClient } from "@/lib/supabase/server";
+import { podeConfigurar } from "@/lib/permissoes";
+import { conectarBanco } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ConfiguracoesView } from "@/components/configuracoes/ConfiguracoesView";
 import { faltaEstruturaCrm } from "@/lib/propostas/crm";
@@ -8,8 +9,7 @@ import { faltaEstruturaCrm } from "@/lib/propostas/crm";
 export const dynamic = "force-dynamic";
 
 export default async function ConfiguracoesPage() {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const admin = createAdminClient();
 
   const { data: { user } } = await supabase.auth.getUser();
@@ -20,7 +20,7 @@ export default async function ConfiguracoesPage() {
     .eq("id", user?.id ?? "")
     .single();
 
-  if (!perfil || (perfil.perfil !== "admin" && !perfil.pode_configurar)) {
+  if (!podeConfigurar(perfil)) {
     return <div className="p-4 sm:p-6"><EstadoVazio icone={Lock} titulo="Acesso restrito a administradores" /></div>;
   }
 

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronRight, MapPin, Phone, Mail, FileText, Edit, Plus, Cpu, Download, Paperclip, Hash } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, conectarBanco } from "@/lib/supabase/server";
 import { formatCNPJ, formatCurrency, formatDate, formatDateTime, getInitials } from "@/lib/utils";
 import { StatusClienteBadge, SegmentoBadge } from "@/components/ui/status-badge";
 import { PropostaStatusBadge, PropostaTipoBadge } from "@/components/propostas/StatusBadge";
@@ -65,8 +65,7 @@ export default async function DetalheClientePage({ params, searchParams }: { par
   // Volta para a carteira com a mesma busca, filtros, ordem e página.
   const voltar = typeof searchParams.de === "string" && /^\?[\w=&%.+-]*$/.test(searchParams.de) ? searchParams.de : "";
   const manterDe = voltar ? `&de=${encodeURIComponent(voltar)}` : "";
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const aba = ABAS.some((a) => a.id === searchParams.aba) ? searchParams.aba! : "visao";
 
   const { data: cliente } = await supabase

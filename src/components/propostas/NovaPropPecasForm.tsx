@@ -1,6 +1,7 @@
 "use client";
 
 // Assistente de nova proposta de peças: guarda o estado e as regras; cada passo tem o seu arquivo em ./pecas.
+import type { Banco } from "@/lib/supabase/tipos";
 import { useState, useMemo, useTransition } from "react";
 import { chaveItem, idsNavalhasEmJogos, type Jogo } from "@/lib/propostas/jogos-navalha";
 import { ORGANIZACAO_PADRAO, validarOrganizacao, type OrganizacaoComercialValor } from "./OrganizacaoComercialCampos";
@@ -83,8 +84,7 @@ export function NovaPropPecasForm({ clientes, produtos, taxaDolar, propostasPrin
 
   async function selectCliente(c: ClienteSimples) {
     setClienteSel(c);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data } = await (supabase as any).from("maquinas_cliente").select("*").eq("cliente_id", c.id).order("registrado_em", { ascending: false });
+    const { data } = await (supabase as Banco).from("maquinas_cliente").select("*").eq("cliente_id", c.id).order("registrado_em", { ascending: false });
     setMaquinas(data ?? []);
     setStep(2);
   }
@@ -180,26 +180,21 @@ export function NovaPropPecasForm({ clientes, produtos, taxaDolar, propostasPrin
 
   async function registrarNovaMaquina() {
     if (!clienteSel || !novoModelo) return;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: { user } } = await (supabase as any).auth.getUser();
+    const { data: { user } } = await (supabase as Banco).auth.getUser();
     if (!user) return;
 
     let plaquetaUrl: string | null = null;
     if (plaquetaFile) {
       const path = `${clienteSel.id}/${Date.now()}.${plaquetaFile.name.split(".").pop()}`;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const buf = await plaquetaFile.arrayBuffer();
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { error: upErr } = await (supabase as any).storage.from("plaquetas").upload(path, buf, { contentType: plaquetaFile.type });
+      const { error: upErr } = await (supabase as Banco).storage.from("plaquetas").upload(path, buf, { contentType: plaquetaFile.type });
       if (!upErr) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const { data: urlData } = (supabase as any).storage.from("plaquetas").getPublicUrl(path);
+        const { data: urlData } = (supabase as Banco).storage.from("plaquetas").getPublicUrl(path);
         plaquetaUrl = urlData?.publicUrl ?? null;
       }
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: maq } = await (supabase as any)
+    const { data: maq } = await (supabase as Banco)
       .from("maquinas_cliente")
       .insert({
         cliente_id:      clienteSel.id,

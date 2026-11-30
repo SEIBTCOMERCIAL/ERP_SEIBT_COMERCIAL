@@ -1,8 +1,9 @@
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import {
   Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell,
   AlignmentType, BorderStyle, WidthType, ShadingType, VerticalAlign,
 } from "docx";
+import { formatCurrency } from "@/lib/utils";
 
 const A4_W = 11906;
 const MARGIN = 720;
@@ -15,10 +16,7 @@ const LIGHT_BG = "F8FAFC";
 const border = { style: BorderStyle.SINGLE, size: 1, color: "E2E8F0" };
 const borders = { top: border, bottom: border, left: border, right: border };
 
-const fmt = (v: number | null | undefined) =>
-  v != null
-    ? v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
-    : "—";
+const fmt = (v: number | null | undefined) => formatCurrency(v);
 
 function hdrCell(text: string, widthDxa: number): TableCell {
   return new TableCell({
@@ -50,8 +48,7 @@ function dataCell(text: string, widthDxa: number, opts: { bold?: boolean; center
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function GET(_req: Request, { params }: { params: any }) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
 
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return new Response("Não autorizado", { status: 401 });

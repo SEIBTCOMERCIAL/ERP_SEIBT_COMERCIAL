@@ -1,6 +1,7 @@
 import { Lock } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
+import { podeConfigurar } from "@/lib/permissoes";
 import { Marcador, type TomMarcador } from "@/components/ui/marcador";
 import { cabecalhoTabela, linhaTabela } from "@/components/ui/tabela-base";
 
@@ -49,8 +50,7 @@ const dataHora = (iso: string) => ({
 });
 
 export default async function AuditoriaPage() {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
 
   const { data: { user } } = await supabase.auth.getUser();
   const { data: perfil } = await supabase
@@ -59,7 +59,7 @@ export default async function AuditoriaPage() {
     .eq("id", user?.id ?? "")
     .single();
 
-  if (!perfil || (perfil.perfil !== "admin" && !perfil.pode_configurar)) {
+  if (!podeConfigurar(perfil)) {
     return <div className="p-4 sm:p-6"><EstadoVazio icone={Lock} titulo="Acesso restrito a administradores" /></div>;
   }
 

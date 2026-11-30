@@ -1,6 +1,7 @@
 // Carteira de clientes no servidor: busca, filtros, ordenação e paginação feitos no banco.
 // Usa sempre a sessão de quem consulta: as regras de acesso do banco valem para a lista, as contagens e os recentes.
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import type { Banco } from "@/lib/supabase/tipos";
 import { emPartes } from "@/lib/propostas/alertas";
 import { termosDeBusca, type FiltrosCarteira } from "./filtros";
 
@@ -57,7 +58,7 @@ function ordenar(q: any, f: FiltrosCarteira, visao: boolean) {
 }
 
 /** Indicadores só para as linhas da página, em lotes (nunca uma consulta por linha). Usado enquanto a visão não existe. */
-async function indicadoresDaPagina(supabase: any, ids: string[]) {
+async function indicadoresDaPagina(supabase: Banco, ids: string[]) {
   const abertas = new Map<string, number>();
   const ultimo = new Map<string, string>();
   if (!ids.length) return { abertas, ultimo };
@@ -78,7 +79,7 @@ async function indicadoresDaPagina(supabase: any, ids: string[]) {
   return { abertas, ultimo };
 }
 
-export async function listarCarteira(supabase: any, f: FiltrosCarteira): Promise<RespostaCarteira> {
+export async function listarCarteira(supabase: Banco, f: FiltrosCarteira): Promise<RespostaCarteira> {
   const de = (f.pagina - 1) * f.tamanho;
   const ate = de + f.tamanho - 1;
 
@@ -106,7 +107,7 @@ export async function listarCarteira(supabase: any, f: FiltrosCarteira): Promise
 }
 
 /** Busca do seletor de clientes (gerador de número): 10 por vez, mesma regra de busca e acesso da carteira. */
-export async function buscarParaSeletor(supabase: any, texto: string, pagina: number) {
+export async function buscarParaSeletor(supabase: Banco, texto: string, pagina: number) {
   const tamanho = 10;
   const filtros: FiltrosCarteira = { q: texto, estado: "", pais: "", responsavel: "", representante: "", situacao: "", abertas: false, atrasado: false, ordem: "nome", pagina: Math.max(1, pagina), tamanho: 25 };
   const de = (filtros.pagina - 1) * tamanho;
@@ -120,7 +121,7 @@ export async function buscarParaSeletor(supabase: any, texto: string, pagina: nu
 }
 
 /** Até cinco clientes usados recentemente por quem está logado (propostas de que é responsável, mais recentes primeiro). */
-export async function clientesRecentes(supabase: any, usuarioId: string) {
+export async function clientesRecentes(supabase: Banco, usuarioId: string) {
   const { data } = await supabase.from("propostas").select("cliente_id, criado_em")
     .eq("responsavel_id", usuarioId).not("cliente_id", "is", null).is("deleted_at", null)
     .order("criado_em", { ascending: false }).limit(60);

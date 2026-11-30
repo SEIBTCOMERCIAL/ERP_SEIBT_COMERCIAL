@@ -3,6 +3,7 @@
 // demais peças (peneiras, rolamentos…) → PROPOSTA PENEIRAS/PEÇAS.
 // Só roda no servidor (recebe o cliente do Supabase já criado).
 
+import type { Banco } from "@/lib/supabase/tipos";
 import type { DadosDocxProposta, ItemDocx, ModeloProposta } from "./docx-modelo";
 import { moagemRotulo } from "./checklist";
 import { ehMoinho, removerPainelDoTexto, removerPainelDoTitulo } from "./descritivo-maquina";
@@ -32,7 +33,7 @@ function limparNomeArquivo(s: string): string {
 
 export async function carregarDadosDocx(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  supabase: any,
+  supabase: Banco,
   propostaId: string
 ): Promise<{ dados: DadosDocxProposta; nomeArquivo: string; modelo: ModeloProposta } | null> {
   const { data: proposta } = await supabase

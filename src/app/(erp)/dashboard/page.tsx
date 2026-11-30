@@ -1,4 +1,5 @@
-import { createClient } from "@/lib/supabase/server";
+import type { Banco } from "@/lib/supabase/tipos";
+import { conectarBanco } from "@/lib/supabase/server";
 import { buscarTodos } from "@/lib/supabase/buscar-todos";
 import { STATUS_ABERTOS, calcularIndicadores } from "@/lib/propostas/crm";
 import { emPartes, montarAcompanhamentos, type FollowupResumo } from "@/lib/propostas/alertas";
@@ -13,7 +14,7 @@ const CAMPOS_CRM = "papel, proposta_principal_id, retomada_prevista";
 const hojeSaoPaulo = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function carregarPropostas(supabase: any, responsavel?: string): Promise<PropostaDashboard[]> {
+async function carregarPropostas(supabase: Banco, responsavel?: string): Promise<PropostaDashboard[]> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const consulta = (campos: string) => buscarTodos((de, ate) => {
     let q = supabase.from("propostas").select(campos).is("deleted_at", null);
@@ -29,7 +30,7 @@ async function carregarPropostas(supabase: any, responsavel?: string): Promise<P
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function carregarFollowups(supabase: any, propostas: PropostaDashboard[]): Promise<FollowupResumo[]> {
+async function carregarFollowups(supabase: Banco, propostas: PropostaDashboard[]): Promise<FollowupResumo[]> {
   const ids = propostas.filter((p) => STATUS_ABERTOS.has(p.status)).map((p) => p.id);
   const partes = await Promise.all(emPartes(ids, 150).map((parte) =>
     supabase.from("followups").select("proposta_id, data_contato, proxima_acao_data, proxima_acao_tipo, proxima_acao_notas, criado_em").in("proposta_id", parte)));
@@ -37,8 +38,7 @@ async function carregarFollowups(supabase: any, propostas: PropostaDashboard[]):
 }
 
 export default async function DashboardPage() {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const { data: { user } } = await supabase.auth.getUser();
   const { data: eu } = await supabase.from("usuarios").select("perfil, nome").eq("id", user?.id).single();
   const perfil = eu?.perfil ?? "vendedor_interno";

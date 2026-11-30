@@ -1,19 +1,19 @@
 // Navalhas por kit, peneiras por modelo e edição de IPI (somente servidor). Reutiliza os jogos de navalhas já
 // cadastrados (jogos_navalha / jogos_navalha_itens): não existe uma base paralela de kits.
-/* eslint-disable @typescript-eslint/no-explicit-any */
+import type { Banco } from "@/lib/supabase/tipos";
 import { buscarTodos } from "@/lib/supabase/buscar-todos";
 import { emPartes } from "@/lib/propostas/alertas";
-import { hojeSaoPaulo, periodoDoAno, situacaoDoItem, type PrecosDoItem, type SituacaoItem } from "./regras";
+import { hojeSaoPaulo, periodoDoAno, situacaoDoItem, type PrecosDoItem, type RegistroHistoricoMin, type SituacaoItem } from "./regras";
 import {
   atributosPeneira, calcularKit, parseIpiNavalha, classificarComponente, compararKits, compararModelos, compararPeneiras, situacaoDoKit,
   ultimoReajusteDoKit,
 } from "./kits";
 import {
-  CAMPOS_ITEM, ehUuid, historicoDoPeriodo, normalizar, numeroOuNulo, tipoDaCategoria, ultimosReajustes,
+  CAMPOS_ITEM, ehUuid, historicoDoPeriodo, normalizar, numeroOuNulo, tipoDaCategoria, ultimosReajustes, type ProdutoBruto, type Valor,
 } from "./servidor";
 import type {
   ComponenteKit, GrupoPeneiras, ItemLista, KitLista, PedidoIpi, PedidoKits, RespostaIpi, RespostaKits, RespostaPeneiras,
-  ResumoKits, RevisaoNavalha,
+  ResumoKits, RevisaoNavalha, UltimoReajuste,
 } from "./tipos";
 
 export const TAMANHO_PAGINA_KITS = 25;
@@ -21,7 +21,17 @@ export const TAMANHO_PAGINA_PENEIRAS = 60;
 
 type Periodo = ReturnType<typeof periodoDoAno>;
 
-function itemDe(b: any, hist: Map<string, any[]>, ultimos: Map<string, any>, periodo: Periodo, escopoNome: string | null): ItemLista {
+/** Linhas lidas do banco. */
+interface ItemJogoBruto { id: string; titulo: string; pecas: Valor; codigo: string | null; ordem: number; produto_id: string }
+interface JogoBruto {
+  id: string; equipamento_id: string; nome: string | null; material: string | null; ativo: boolean | null; ordem: number;
+  equipamento: { id: string; codigo: string | null; deleted_at: string | null } | null;
+  itens: ItemJogoBruto[] | null;
+}
+interface VinculoBruto { peca_id: string; equipamento: { id: string; codigo: string | null; deleted_at: string | null } | null }
+type PeneiraBruta = ProdutoBruto & { furo_diametro: string | null };
+
+function itemDe(b: ProdutoBruto, hist: Map<string, RegistroHistoricoMin[]>, ultimos: Map<string, UltimoReajuste>, periodo: Periodo, escopoNome: string | null): ItemLista {
   const precos: PrecosDoItem = { tipo: "peca", preco_brl: numeroOuNulo(b.preco_brl), preco_painel_220: null, preco_painel_380: null };
   const s = situacaoDoItem(precos, hist.get(b.id) ?? [], periodo);
   const situacao: SituacaoItem = b.ativo === false ? "inativo" : s.situacao;
@@ -33,8 +43,8 @@ function itemDe(b: any, hist: Map<string, any[]>, ultimos: Map<string, any>, per
   };
 }
 
-async function produtosPorId(supabase: any, ids: string[]): Promise<any[]> {
-  const out: any[] = [];
+async function produtosPorId(supabase: Banco, ids: string[]): Promise<ProdutoBruto[]> {
+  const out: ProdutoBruto[] = [];
   for (const parte of emPartes(Array.from(new Set(ids)), 100)) {
     const { data, error } = await supabase.from("produtos").select(CAMPOS_ITEM).in("id", parte).is("deleted_at", null);
     if (error) throw error;
@@ -45,7 +55,7 @@ async function produtosPorId(supabase: any, ids: string[]): Promise<any[]> {
 
 // ─── Kits de navalhas ───────────────────────────────────────────────────────────────────────
 
-export async function listarKits(supabase: any, pedido: PedidoKits): Promise<RespostaKits> {
+export async function listarKits(supabase: Banco, pedido: PedidoKits): Promise<RespostaKits> {
   const hoje = hojeSaoPaulo();
   const periodo = periodoDoAno(hoje);
   const busca = normalizar(pedido.busca.trim());
@@ -58,29 +68,29 @@ export async function listarKits(supabase: any, pedido: PedidoKits): Promise<Res
   const navalhas = await buscarTodos((de, ate) => supabase.from("produtos").select(CAMPOS_ITEM)
     .eq("categoria", "navalha").is("deleted_at", null).order("id").range(de, ate));
 
-  const vivos = (jogos as any[]).filter((j) => j.equipamento && !j.equipamento.deleted_at);
-  const idsEmKits = new Set<string>(vivos.flatMap((j) => (j.itens ?? []).map((i: any) => i.produto_id as string)));
-  const conhecidos = new Set((navalhas as any[]).map((n) => n.id));
+  const vivos = (jogos as JogoBruto[]).filter((j) => j.equipamento && !j.equipamento.deleted_at);
+  const idsEmKits = new Set<string>(vivos.flatMap((j) => (j.itens ?? []).map((i) => i.produto_id)));
+  const conhecidos = new Set((navalhas as ProdutoBruto[]).map((n) => n.id));
   const extras = await produtosPorId(supabase, Array.from(idsEmKits).filter((id) => !conhecidos.has(id)));
-  const todos = [...(navalhas as any[]), ...extras];
+  const todos: ProdutoBruto[] = [...(navalhas as ProdutoBruto[]), ...extras];
   const ids = todos.map((p) => p.id);
 
   const [hist, ultimos] = await Promise.all([historicoDoPeriodo(supabase, ids, periodo.inicio, periodo.fim), ultimosReajustes(supabase, ids)]);
   const { data: cats } = await supabase.from("categorias_peca").select("id, nome");
-  const nomeCategoria = new Map<string, string>((cats ?? []).map((c: any) => [c.id, c.nome]));
-  const itens = new Map<string, ItemLista>(todos.map((p) => [p.id, itemDe(p, hist, ultimos, periodo, nomeCategoria.get(p.categoria_peca_id) ?? null)]));
-  const brutos = new Map<string, any>(todos.map((p) => [p.id, p]));
+  const nomeCategoria = new Map<string, string>(((cats ?? []) as Array<{ id: string; nome: string }>).map((c) => [c.id, c.nome]));
+  const itens = new Map<string, ItemLista>(todos.map((p) => [p.id, itemDe(p, hist, ultimos, periodo, nomeCategoria.get(p.categoria_peca_id ?? "") ?? null)]));
+  const brutos = new Map<string, ProdutoBruto>(todos.map((p) => [p.id, p]));
 
   // Rótulos dos kits (para avisar quando uma peça é compartilhada).
-  const montarModelo = (j: any) => String(j.equipamento?.codigo ?? "").trim();
-  const montarVariante = (j: any) => {
+  const montarModelo = (j: JogoBruto) => String(j.equipamento?.codigo ?? "").trim();
+  const montarVariante = (j: JogoBruto) => {
     const partes = [j.nome && j.nome.trim().toLowerCase() !== "padrão" ? j.nome.trim() : null, j.material?.trim() || null].filter(Boolean) as string[];
     return partes.length ? partes.join(" · ") : null;
   };
-  const rotulo = (j: any) => { const v = montarVariante(j); return v ? `${montarModelo(j)} · ${v}` : montarModelo(j); };
+  const rotulo = (j: JogoBruto) => { const v = montarVariante(j); return v ? `${montarModelo(j)} · ${v}` : montarModelo(j); };
   const usadoEm = new Map<string, Array<{ kitId: string; rotulo: string }>>();
   for (const j of vivos) {
-    for (const pid of Array.from(new Set<string>((j.itens ?? []).map((i: any) => i.produto_id as string)))) {
+    for (const pid of Array.from(new Set<string>((j.itens ?? []).map((i) => i.produto_id)))) {
       const l = usadoEm.get(pid) ?? [];
       l.push({ kitId: j.id, rotulo: rotulo(j) });
       usadoEm.set(pid, l);
@@ -90,7 +100,7 @@ export async function listarKits(supabase: any, pedido: PedidoKits): Promise<Res
   const kits: KitLista[] = [];
   const revisaoMapa = new Map<string, RevisaoNavalha>();
   for (const j of vivos) {
-    const linhas = [...((j.itens ?? []) as any[])].sort((a, b) => a.ordem - b.ordem);
+    const linhas = [...(j.itens ?? [])].sort((a, b) => a.ordem - b.ordem);
     const componentes: ComponenteKit[] = [];
     for (const l of linhas) {
       const item = itens.get(l.produto_id);
@@ -138,9 +148,9 @@ export async function listarKits(supabase: any, pedido: PedidoKits): Promise<Res
 
   // Cadastro ambíguo: navalha ligada a categoria de peças que não é a de navalhas (ou o inverso) → só revisão.
   for (const p of todos) {
-    const cat = tipoDaCategoria(nomeCategoria.get(p.categoria_peca_id));
+    const cat = tipoDaCategoria(nomeCategoria.get(p.categoria_peca_id ?? ""));
     if (p.categoria === "navalha" && p.categoria_peca_id && cat !== "navalha") {
-      revisaoMapa.set(p.id, { produtoId: p.id, codigo: p.codigo, descricao: p.descricao ?? "", motivo: `Tipo navalha, mas ligada à categoria "${nomeCategoria.get(p.categoria_peca_id) ?? "?"}"` });
+      revisaoMapa.set(p.id, { produtoId: p.id, codigo: p.codigo, descricao: p.descricao ?? "", motivo: `Tipo navalha, mas ligada à categoria "${nomeCategoria.get(p.categoria_peca_id ?? "") ?? "?"}"` });
     }
   }
 
@@ -152,20 +162,20 @@ export async function listarKits(supabase: any, pedido: PedidoKits): Promise<Res
 
 // ─── Peneiras por modelo de equipamento ─────────────────────────────────────────────────────
 
-export async function listarPeneiras(supabase: any, pedido: { busca: string; situacao: string; pagina: number }): Promise<RespostaPeneiras> {
+export async function listarPeneiras(supabase: Banco, pedido: { busca: string; situacao: string; pagina: number }): Promise<RespostaPeneiras> {
   const hoje = hojeSaoPaulo();
   const periodo = periodoDoAno(hoje);
   const busca = normalizar(pedido.busca.trim());
 
   const brutos = await buscarTodos((de, ate) => supabase.from("produtos").select(`${CAMPOS_ITEM}, furo_diametro`)
     .eq("categoria", "peneira").is("deleted_at", null).order("id").range(de, ate));
-  const ids = (brutos as any[]).map((p) => p.id);
-  const vinculos: any[] = [];
+  const ids = (brutos as PeneiraBruta[]).map((p) => p.id);
+  const vinculos: VinculoBruto[] = [];
   for (const parte of emPartes(ids, 100)) {
     const dados = await buscarTodos((de, ate) => supabase.from("compatibilidades_equip")
       .select("peca_id, equipamento:produtos!compatibilidades_equip_equipamento_id_fkey(id, codigo, deleted_at)")
       .in("peca_id", parte).order("id").range(de, ate));
-    vinculos.push(...dados);
+    vinculos.push(...(dados as VinculoBruto[]));
   }
   const modelosDe = new Map<string, string[]>();
   for (const v of vinculos) {
@@ -180,7 +190,7 @@ export async function listarPeneiras(supabase: any, pedido: { busca: string; sit
   type Entrada = { modelo: string | null; item: ItemLista; attrs: ReturnType<typeof atributosPeneira> };
   const entradas: Entrada[] = [];
   let semModelo = 0;
-  for (const b of brutos as any[]) {
+  for (const b of brutos as PeneiraBruta[]) {
     const attrs = atributosPeneira(b.descricao, b.furo_diametro);
     const item = { ...itemDe(b, hist, ultimos, periodo, null), atributos: attrs.texto || null };
     if (pedido.situacao !== "todas" && item.situacao !== pedido.situacao) continue;
@@ -209,7 +219,7 @@ export async function listarPeneiras(supabase: any, pedido: { busca: string; sit
 
 // ─── Edição manual do IPI (somente navalhas) ────────────────────────────────────────────────
 
-export async function definirIpiNavalhas(supabase: any, pedido: PedidoIpi): Promise<RespostaIpi> {
+export async function definirIpiNavalhas(supabase: Banco, pedido: PedidoIpi): Promise<RespostaIpi> {
   const ipi = parseIpiNavalha(pedido.ipi);
   if (ipi.erro !== undefined) return { ok: false, tipo: "validacao", erro: ipi.erro };
   const motivo = String(pedido.motivo ?? "").replace(/\s+/g, " ").trim();
@@ -221,7 +231,7 @@ export async function definirIpiNavalhas(supabase: any, pedido: PedidoIpi): Prom
   for (const parte of emPartes(ids, 100)) {
     const { data, error } = await supabase.from("produtos").select("id, codigo, categoria, deleted_at").in("id", parte);
     if (error) return { ok: false, tipo: "banco", erro: "Não foi possível conferir os produtos. Nada foi alterado." };
-    const achados = new Map<string, any>((data ?? []).map((p: any) => [p.id, p]));
+    const achados = new Map(((data ?? []) as Array<{ id: string; codigo: string; categoria: string; deleted_at: string | null }>).map((p) => [p.id, p]));
     for (const id of parte) {
       const p = achados.get(id);
       if (!p || p.deleted_at) return { ok: false, tipo: "validacao", erro: "Um dos produtos não existe mais. Atualize a lista." };

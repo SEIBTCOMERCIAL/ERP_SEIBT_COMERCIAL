@@ -1,11 +1,10 @@
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { LeadsAcompanhamento } from "@/components/leads/LeadsAcompanhamento";
 
 export const dynamic = "force-dynamic";
 
 export default async function LeadsPage() {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
 
   const { data: leads, error } = await supabase
     .from("leads")

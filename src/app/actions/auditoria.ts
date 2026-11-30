@@ -1,6 +1,6 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 
 export async function registrarAuditoria({
   acao,
@@ -16,8 +16,7 @@ export async function registrarAuditoria({
   dados?: Record<string, unknown>;
 }) {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const supabase = createClient() as any;
+    const supabase = conectarBanco();
     const { data: { user } } = await supabase.auth.getUser();
 
     let usuarioNome: string | null = null;

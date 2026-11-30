@@ -1,6 +1,6 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { buscarParaSeletor } from "@/lib/clientes/carteira";
 
 export interface ClienteOpcao {
@@ -18,8 +18,7 @@ export type RespostaSeletor = { ok: true; itens: ClienteOpcao[]; total: number; 
 
 /** Busca de clientes para o seletor (toda a carteira que a pessoa pode ver), 10 por vez. */
 export async function buscarClientesSeletor(texto: string, pagina: number): Promise<RespostaSeletor> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, erro: "Faça login para buscar clientes." };
   const termo = String(texto ?? "").trim().slice(0, 80);

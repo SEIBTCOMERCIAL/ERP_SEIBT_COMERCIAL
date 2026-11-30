@@ -1,9 +1,8 @@
+import { formatCurrency } from "@/lib/utils";
 import { COMPONENTES, formatarData, SITUACAO_ROTULO, type ComponenteId, type SituacaoItem } from "@/lib/reajuste/regras";
 
-export function fmtBRL(v: number | null | undefined): string {
-  if (v === null || v === undefined) return "—";
-  return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-}
+/** Mesmo formato do resto do sistema (formatCurrency). */
+export const fmtBRL = (v: number | null | undefined): string => formatCurrency(v);
 
 export function fmtPct(v: number | null | undefined, comSinal = true): string {
   if (v === null || v === undefined) return "—";

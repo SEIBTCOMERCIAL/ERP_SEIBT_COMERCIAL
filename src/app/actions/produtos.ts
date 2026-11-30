@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { z } from "zod";
 import { hojeSaoPaulo, parseMoeda } from "@/lib/reajuste/regras";
 import { revalidarPrecos } from "@/lib/revalidar";
@@ -27,8 +27,7 @@ export async function criarProduto(
   _prev: CriarProdutoState,
   formData: FormData
 ): Promise<CriarProdutoState> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { message: "Não autorizado" };
 
@@ -92,8 +91,7 @@ export async function reajustarPreco(
   _prev: ReajusteFormState,
   formData: FormData
 ): Promise<ReajusteFormState> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   if (!(await exigirAdmin(supabase))) return { message: "Acesso restrito a administradores." };
 
   const parsed = reajusteSchema.safeParse({
@@ -135,8 +133,7 @@ export async function atualizarTaxaCambio(
   _prev: ReajusteFormState,
   formData: FormData
 ): Promise<ReajusteFormState> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { message: "Não autorizado" };
 
@@ -165,8 +162,7 @@ export async function registrarMaquina(
   _prev: { success?: boolean; maquinaId?: string; error?: string },
   formData: FormData
 ): Promise<{ success?: boolean; maquinaId?: string; error?: string }> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Não autorizado" };
 

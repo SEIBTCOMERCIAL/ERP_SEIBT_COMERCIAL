@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ChevronRight, MapPin, Phone, Mail } from "lucide-react";
@@ -22,8 +22,7 @@ interface PropostaRep {
 }
 
 export default async function RepresentanteDetailPage({ params }: { params: { id: string } }) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
 
   const [{ data: rep }, { data: regioes }, { data: propostas }] = await Promise.all([
     supabase.from("representantes").select("*").eq("id", params.id).single(),

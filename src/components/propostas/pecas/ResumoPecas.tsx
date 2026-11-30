@@ -6,8 +6,8 @@ import { precoComAjuste } from "@/lib/propostas/revisao";
 import type { CartItemInput } from "@/app/actions/propostas-pecas";
 import type { MaquinaCliente } from "@/types/database";
 import { Quantidade } from "../assistente/ui";
+import { formatCurrency } from "@/lib/utils";
 
-const fmtBRL = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 /** Resumo fixo ao lado: máquina, itens com quantidade e totais. */
 export function ResumoPecas({ cliente, maquina, cart, subtotal, ipiTotal, aoQuantidade, aoRemover, podeRevisar, aoRevisar }: {
@@ -41,16 +41,16 @@ export function ResumoPecas({ cliente, maquina, cart, subtotal, ipiTotal, aoQuan
               </div>
               <div className="mt-1 flex items-center justify-between gap-2">
                 <Quantidade valor={item.quantidade} rotulo={`a quantidade de ${item.codigo}`} aoMenos={() => aoQuantidade(chave, -1)} aoMais={() => aoQuantidade(chave, 1)} />
-                <span className="font-mono text-small tabular-nums">{fmtBRL(precoComAjuste(item.preco_unitario, item.desconto_pct, item.acrescimo_pct) * item.quantidade)}</span>
+                <span className="font-mono text-small tabular-nums">{formatCurrency(precoComAjuste(item.preco_unitario, item.desconto_pct, item.acrescimo_pct) * item.quantidade)}</span>
               </div>
             </div>
           );
         })}
       </div>
       <dl className="flex flex-col gap-1 border-t border-border pt-3 text-small">
-        <div className="flex justify-between"><dt className="text-muted-foreground">Subtotal</dt><dd className="font-mono tabular-nums">{fmtBRL(subtotal)}</dd></div>
-        <div className="flex justify-between"><dt className="text-muted-foreground">IPI</dt><dd className="font-mono tabular-nums">{fmtBRL(ipiTotal)}</dd></div>
-        <div className="mt-1 flex justify-between text-title"><dt>Total</dt><dd className="font-mono tabular-nums">{fmtBRL(subtotal + ipiTotal)}</dd></div>
+        <div className="flex justify-between"><dt className="text-muted-foreground">Subtotal</dt><dd className="font-mono tabular-nums">{formatCurrency(subtotal)}</dd></div>
+        <div className="flex justify-between"><dt className="text-muted-foreground">IPI</dt><dd className="font-mono tabular-nums">{formatCurrency(ipiTotal)}</dd></div>
+        <div className="mt-1 flex justify-between text-title"><dt>Total</dt><dd className="font-mono tabular-nums">{formatCurrency(subtotal + ipiTotal)}</dd></div>
       </dl>
       <button type="button" onClick={aoRevisar} disabled={!podeRevisar} className="h-10 rounded-lg bg-seibt-navy px-4 text-label text-white hover:bg-seibt-navy-dark disabled:opacity-50">
         {maquina ? "Revisar proposta" : "Selecione a máquina primeiro"}

@@ -1,6 +1,6 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { sanitizarBusca } from "@/lib/produtos/regras";
 
 export interface ResultadoBusca {
@@ -15,8 +15,7 @@ export interface ResultadoBusca {
 export async function buscaGlobal(texto: string): Promise<{ ok: true; itens: ResultadoBusca[] } | { ok: false; erro: string }> {
   const termo = sanitizarBusca(String(texto ?? ""));
   if (termo.length < 2) return { ok: true, itens: [] };
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, erro: "Faça login para buscar." };
   const like = `%${termo}%`;

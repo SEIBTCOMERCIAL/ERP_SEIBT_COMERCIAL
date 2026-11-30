@@ -1,7 +1,7 @@
 "use server";
 
 import { AVISO_ESTRUTURA_CRM, faltaEstruturaCrm } from "@/lib/propostas/crm";
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { revalidatePath } from "next/cache";
 import { registrarAuditoria } from "./auditoria";
@@ -21,8 +21,7 @@ export async function atualizarCambio(
   const taxa = parseFloat(taxaStr.replace(",", "."));
   if (!taxa || taxa <= 0) return { error: "Taxa inválida." };
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const { data: { user } } = await supabase.auth.getUser();
 
   const { error } = await supabase.from("taxas_cambio").insert({
@@ -60,8 +59,7 @@ export async function salvarPrazosInatividade(
   _prev: InatividadeState,
   formData: FormData
 ): Promise<InatividadeState> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Não autorizado." };
 
@@ -109,8 +107,7 @@ export async function salvarPrazosInatividade(
 
 // Todas as ações abaixo (funil, etapas e motivos) são exclusivas do administrador.
 async function exigirAdmin(): Promise<{ erro: string; usuarioId?: undefined } | { erro?: undefined; usuarioId: string }> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { erro: "Não autorizado." };
   const { data } = await supabase.from("usuarios").select("perfil").eq("id", user.id).maybeSingle();

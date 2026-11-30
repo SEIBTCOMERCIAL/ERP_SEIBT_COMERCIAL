@@ -1,14 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { registrarHistorico, usuarioAtual } from "@/lib/propostas/crm-servidor";
 import { faltaEstruturaCrm } from "@/lib/propostas/crm";
 
 /** Texto livre do Checklist Técnico: observações, informações adicionais e ressalvas. */
 export async function salvarObservacoesTecnicas(propostaId: string, texto: string): Promise<{ error?: string; success?: boolean }> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const usuario = await usuarioAtual(supabase);
   if (!usuario) return { error: "Não autorizado." };
   const novo = texto.trim().slice(0, 5000);
@@ -36,8 +35,7 @@ export async function salvarObservacoesTecnicas(propostaId: string, texto: strin
 
 /** Anotação livre no histórico da negociação. */
 export async function adicionarObservacaoNegociacao(propostaId: string, texto: string): Promise<{ error?: string; success?: boolean }> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const usuario = await usuarioAtual(supabase);
   if (!usuario) return { error: "Não autorizado." };
   const nota = texto.trim().slice(0, 2000);
@@ -60,8 +58,7 @@ export async function adicionarObservacaoNegociacao(propostaId: string, texto: s
 
 /** Marca o item que dá nome à proposta (topo, cartão do funil e nome do arquivo Word). */
 export async function definirItemCabecalho(propostaId: string, itemId: string): Promise<{ error?: string; success?: boolean }> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const usuario = await usuarioAtual(supabase);
   if (!usuario) return { error: "Não autorizado." };
 

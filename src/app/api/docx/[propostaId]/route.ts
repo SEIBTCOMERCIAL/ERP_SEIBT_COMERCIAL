@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/utils";
 import { ARQUIVO_MODELO, gerarDocxProposta } from "@/lib/propostas/docx-modelo";
 import { carregarDadosDocx } from "@/lib/propostas/docx-dados";
@@ -131,8 +131,7 @@ export async function GET(
   req: Request,
   { params }: { params: { propostaId: string } }
 ) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
 
   const { data: proposta } = await supabase
     .from("propostas")

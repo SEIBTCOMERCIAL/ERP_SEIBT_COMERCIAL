@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { z } from "zod";
 
 export type PedidoDEZFormState = {
@@ -22,8 +22,7 @@ export async function registrarPedidoDEZ(
   _prev: PedidoDEZFormState,
   formData: FormData
 ): Promise<PedidoDEZFormState> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { message: "Não autorizado" };
 
@@ -106,8 +105,7 @@ export async function registrarPedidoDEZ(
 }
 
 export async function estornarPedidoDEZ(pedidoId: string, propostaId: string) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
 
   await supabase.from("pedidos").update({ estornado: true }).eq("id", pedidoId);
   await supabase

@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { ReajusteMain } from "@/components/reajuste/ReajusteMain";
 import { carregarResumo, exigirAdmin } from "@/lib/reajuste/servidor";
 import type { ResumoReajuste } from "@/lib/reajuste/tipos";
@@ -6,8 +6,7 @@ import type { ResumoReajuste } from "@/lib/reajuste/tipos";
 export const dynamic = "force-dynamic";
 
 export default async function ReajustePage() {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
 
   if (!(await exigirAdmin(supabase))) {
     return <div className="p-10 text-center text-sm text-muted-foreground">Acesso restrito a administradores.</div>;

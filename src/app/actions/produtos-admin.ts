@@ -4,6 +4,7 @@
 // vários passos acontecem em funções do banco (tudo ou nada, migration 034); preços existentes só mudam pelo
 // Reajuste; telas que leem produtos/preços são atualizadas depois de cada sucesso.
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import type { Banco } from "@/lib/supabase/tipos";
 import { createClient } from "@/lib/supabase/server";
 import { revalidarProdutos } from "@/lib/revalidar";
 import {
@@ -141,7 +142,7 @@ function montarDadosEquipamento(d: DadosEquipamento, criando: boolean): { erro: 
   return { dados };
 }
 
-async function camposDaLinha(supabase: any, linhaId: string): Promise<string[]> {
+async function camposDaLinha(supabase: Banco, linhaId: string): Promise<string[]> {
   const { data } = await supabase.from("linha_spec_campos").select("nome").eq("linha_id", linhaId);
   return (data ?? []).map((c: { nome: string }) => c.nome);
 }

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { buscarTodos } from "@/lib/supabase/buscar-todos";
 import { STATUS_ABERTOS } from "@/lib/propostas/crm";
 import { emPartes, montarAcompanhamentos, type FollowupResumo } from "@/lib/propostas/alertas";
@@ -13,8 +13,7 @@ const hojeSaoPaulo = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America
 type Followup = FollowupResumo & { id: string; canal: string; motivo: string | null; descricao: string | null; temperatura: string | null };
 
 export default async function AgendaPage({ searchParams }: { searchParams: { m?: string } }) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const hoje = hojeSaoPaulo();
 
   let ano = Number(hoje.slice(0, 4));

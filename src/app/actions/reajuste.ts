@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidarPrecos } from "@/lib/revalidar";
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { ehComponente, type ComponenteId } from "@/lib/reajuste/regras";
 import {
   carregarHistorico, ehUuid, exigirAdmin, gerarPrevia, gravarReajuste, listarItens,
@@ -16,8 +16,7 @@ const NAO_ADMIN = "Acesso restrito a administradores.";
 const FALHA = "Não foi possível concluir. Tente novamente.";
 
 export async function listarItensReajuste(pedido: PedidoLista): Promise<RespostaLista> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   if (!(await exigirAdmin(supabase))) return { ok: false, erro: NAO_ADMIN };
   if (pedido.aba !== "maquinas" && pedido.aba !== "pecas") return { ok: false, erro: "Aba inválida." };
   try {
@@ -28,8 +27,7 @@ export async function listarItensReajuste(pedido: PedidoLista): Promise<Resposta
 }
 
 export async function preverReajuste(pedido: PedidoPrevia): Promise<RespostaPrevia> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   if (!(await exigirAdmin(supabase))) return { ok: false, erro: NAO_ADMIN };
   try {
     return await gerarPrevia(supabase, pedido);
@@ -39,8 +37,7 @@ export async function preverReajuste(pedido: PedidoPrevia): Promise<RespostaPrev
 }
 
 export async function confirmarReajuste(pedido: PedidoConfirmacao): Promise<RespostaConfirmacao> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   if (!(await exigirAdmin(supabase))) return { ok: false, tipo: "permissao", erro: NAO_ADMIN };
   try {
     const r = await gravarReajuste(supabase, pedido);
@@ -54,8 +51,7 @@ export async function confirmarReajuste(pedido: PedidoConfirmacao): Promise<Resp
 }
 
 export async function carregarHistoricoReajuste(produtoId: string, componente: ComponenteId, pagina: number): Promise<RespostaHistorico> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   if (!(await exigirAdmin(supabase))) return { ok: false, erro: NAO_ADMIN };
   if (!ehUuid(produtoId) || !ehComponente(componente)) return { ok: false, erro: "Item inválido." };
   try {
@@ -66,8 +62,7 @@ export async function carregarHistoricoReajuste(produtoId: string, componente: C
 }
 
 export async function listarKitsReajuste(pedido: PedidoKits): Promise<RespostaKits> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   if (!(await exigirAdmin(supabase))) return { ok: false, erro: NAO_ADMIN };
   try {
     return await listarKits(supabase, { busca: String(pedido.busca ?? "").slice(0, 80), situacao: pedido.situacao, pagina: Number(pedido.pagina) || 1 });
@@ -77,8 +72,7 @@ export async function listarKitsReajuste(pedido: PedidoKits): Promise<RespostaKi
 }
 
 export async function listarPeneirasReajuste(pedido: { busca: string; situacao: string; pagina: number }): Promise<RespostaPeneiras> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   if (!(await exigirAdmin(supabase))) return { ok: false, erro: NAO_ADMIN };
   try {
     return await listarPeneiras(supabase, { busca: String(pedido.busca ?? "").slice(0, 80), situacao: pedido.situacao, pagina: Number(pedido.pagina) || 1 });
@@ -89,8 +83,7 @@ export async function listarPeneirasReajuste(pedido: { busca: string; situacao: 
 
 /** Altera só o IPI (não é reajuste: o histórico de preços e a data do último reajuste não mudam). */
 export async function definirIpiReajuste(pedido: PedidoIpi): Promise<RespostaIpi> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   if (!(await exigirAdmin(supabase))) return { ok: false, tipo: "permissao", erro: NAO_ADMIN };
   try {
     const r = await definirIpiNavalhas(supabase, pedido);
@@ -104,8 +97,7 @@ export async function definirIpiReajuste(pedido: PedidoIpi): Promise<RespostaIpi
 
 /** Consulta de kits para a tela de Produtos: qualquer usuário logado (somente leitura, as regras de acesso do banco valem). */
 export async function listarKitsConsulta(pedido: PedidoKits): Promise<RespostaKits> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, erro: "Faça login para consultar." };
   try {
@@ -116,8 +108,7 @@ export async function listarKitsConsulta(pedido: PedidoKits): Promise<RespostaKi
 }
 
 export async function listarPeneirasConsulta(pedido: { busca: string; situacao: string; pagina: number }): Promise<RespostaPeneiras> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, erro: "Faça login para consultar." };
   try {

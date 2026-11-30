@@ -5,8 +5,8 @@ import { Minus, Plus, Trash2 } from "lucide-react";
 import type { CartItemInput } from "@/app/actions/propostas-pecas";
 import { chaveItem, itensDoJogo, textoTotalJogo, type Jogo } from "@/lib/propostas/jogos-navalha";
 import { Aviso } from "@/components/ui/aviso";
+import { formatCurrency } from "@/lib/utils";
 
-const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const doisDigitos = (n: number) => String(n).padStart(2, "0");
 
 type ItemComChave = CartItemInput & { chave?: string };
@@ -87,7 +87,7 @@ export function JogosNavalhaSecao({
                     {j.material && <span className="ml-2 rounded bg-seibt-blue-light px-1.5 py-0.5 text-caption text-seibt-navy dark:bg-[#2a3c52] dark:text-[#85acd9]">{j.material}</span>}
                   </p>
                   <div className="flex items-center gap-3">
-                    <span className="font-mono text-body font-semibold tabular-nums text-foreground">{textoTotalJogo(j, brl)}</span>
+                    <span className="font-mono text-body font-semibold tabular-nums text-foreground">{textoTotalJogo(j, formatCurrency)}</span>
                     <button type="button" onClick={() => adicionar(j)}
                       className={`h-8 rounded-lg px-3 text-small font-medium ${jaTem ? "border border-seibt-navy text-seibt-navy hover:bg-muted dark:border-[#85acd9] dark:text-[#85acd9]" : "bg-seibt-navy text-white hover:bg-seibt-navy-dark"}`}>
                       {jaTem ? "Mais um jogo" : "Adicionar jogo"}

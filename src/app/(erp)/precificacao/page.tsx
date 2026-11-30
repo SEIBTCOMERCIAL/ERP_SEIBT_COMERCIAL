@@ -1,11 +1,10 @@
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { PrecificacaoFila } from "@/components/propostas/PrecificacaoFila";
 
 export const dynamic = "force-dynamic";
 
 export default async function PrecificacaoPage() {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
 
   const { data: solicitacoes } = await supabase
     .from("solicitacoes_precificacao")

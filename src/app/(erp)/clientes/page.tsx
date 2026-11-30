@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Plus, Users } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { listarCarteira } from "@/lib/clientes/carteira";
 import { lerFiltros, localizacao, montarQuery, rotuloDocumento } from "@/lib/clientes/filtros";
 import { paraMaiusculas, semAcento } from "@/lib/texto/maiusculas";
@@ -39,8 +39,7 @@ function opcoes(valores: Array<string | null>): string[] {
 }
 
 export default async function ClientesPage({ searchParams }: { searchParams: Record<string, string | string[] | undefined> }) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const filtros = lerFiltros(searchParams);
   const query = montarQuery(filtros);
 

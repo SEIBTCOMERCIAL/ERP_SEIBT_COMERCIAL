@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { carregarCatalogoLinha } from "@/lib/catalogo/dados";
 import { CatalogoLinhaView } from "@/components/catalogo/CatalogoLinhaView";
 import { carregarReferenciaCatalogo } from "@/lib/catalogo/referencia";
@@ -8,8 +8,7 @@ export const dynamic = "force-dynamic";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export default async function CatalogoLinhaPage({ params }: { params: any }) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
 
   const { data: { user } } = await supabase.auth.getUser();
   const { data: userRecord } = await supabase

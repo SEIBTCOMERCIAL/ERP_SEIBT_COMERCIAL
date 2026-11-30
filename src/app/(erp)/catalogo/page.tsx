@@ -1,11 +1,10 @@
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { CatalogoIndex } from "@/components/catalogo/CatalogoIndex";
 
 export const dynamic = "force-dynamic";
 
 export default async function CatalogoPage() {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
 
   const { data: { user } } = await supabase.auth.getUser();
   const { data: userRecord } = await supabase

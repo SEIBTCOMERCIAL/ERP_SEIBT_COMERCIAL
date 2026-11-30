@@ -1,3 +1,4 @@
+import type { Banco } from "@/lib/supabase/tipos";
 import { createClient } from "@/lib/supabase/server";
 import { buscarTodos } from "@/lib/supabase/buscar-todos";
 import { tamanhoModelo } from "@/lib/produto-titulo";
@@ -8,8 +9,7 @@ import type { CatalogoLinha, JogoNavalhas, MaquinaCatalogo, PecaCatalogo, SpecCa
 export type { SpecCampo, ImagemProduto, MaquinaCatalogo, CatalogoLinha, PecaCatalogo, JogoNavalhas, ModoCatalogo } from "./tipos";
 export { paginarMaquinas } from "./tipos";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type SupabaseAny = any;
+type SupabaseAny = Banco;
 
 
 /**

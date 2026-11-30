@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, conectarBanco } from "@/lib/supabase/server";
 import { z } from "zod";
 import { maiusculasNosCampos } from "@/lib/texto/maiusculas";
 
@@ -123,8 +123,7 @@ export async function atualizarStatusCliente(
   clienteId: string,
   novoStatus: "prospect" | "ativo" | "inativo"
 ) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const { error } = await supabase
     .from("clientes")
     .update({ status: novoStatus })
@@ -136,8 +135,7 @@ export async function atualizarStatusCliente(
 }
 
 export async function excluirCliente(clienteId: string) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const { error } = await supabase
     .from("clientes")
     .update({ deleted_at: new Date().toISOString() })

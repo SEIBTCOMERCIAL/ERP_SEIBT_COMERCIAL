@@ -7,6 +7,7 @@ import { registrarPedidoDEZ, type PedidoDEZFormState } from "@/app/actions/pedid
 import { Aviso } from "@/components/ui/aviso";
 import { areaCls, campoCls, campoErroCls } from "@/components/ui/estilos";
 import { CampoForm } from "@/components/ui/pagina";
+import { formatCurrency } from "@/lib/utils";
 
 function SubmitBtn() {
   const { pending } = useFormStatus();
@@ -15,10 +16,6 @@ function SubmitBtn() {
       {pending ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden />Registrando...</> : <><Check className="h-4 w-4" aria-hidden />Confirmar pedido e marcar como vendida</>}
     </button>
   );
-}
-
-function formatBRL(value: number): string {
-  return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
 }
 
 interface Props {
@@ -71,9 +68,9 @@ export function RegistrarPedidoDEZForm({ propostaId, valorProposta }: Props) {
         <div className="rounded-xl border border-border bg-muted/50 p-4" aria-live="polite">
           <p className="mb-2 text-caption font-medium text-muted-foreground">Comparativo de valores</p>
           <dl className="grid grid-cols-3 gap-3">
-            <div><dt className="text-caption text-muted-foreground">Proposta</dt><dd className="mt-0.5 font-mono text-small font-medium tabular-nums text-foreground">{formatBRL(valorProposta)}</dd></div>
-            <div><dt className="text-caption text-muted-foreground">Fechado DEZ</dt><dd className="mt-0.5 font-mono text-small font-medium tabular-nums text-foreground">{valido ? formatBRL(v) : "—"}</dd></div>
-            <div><dt className="text-caption text-muted-foreground">Diferença</dt><dd className={`mt-0.5 font-mono text-small font-medium tabular-nums ${corDiff}`}>{diff === null ? "—" : diff === 0 ? "R$ 0,00" : `${diff > 0 ? "+" : ""}${formatBRL(diff)}`}</dd></div>
+            <div><dt className="text-caption text-muted-foreground">Proposta</dt><dd className="mt-0.5 font-mono text-small font-medium tabular-nums text-foreground">{formatCurrency(valorProposta)}</dd></div>
+            <div><dt className="text-caption text-muted-foreground">Fechado DEZ</dt><dd className="mt-0.5 font-mono text-small font-medium tabular-nums text-foreground">{valido ? formatCurrency(v) : "—"}</dd></div>
+            <div><dt className="text-caption text-muted-foreground">Diferença</dt><dd className={`mt-0.5 font-mono text-small font-medium tabular-nums ${corDiff}`}>{diff === null ? "—" : diff === 0 ? "R$ 0,00" : `${diff > 0 ? "+" : ""}${formatCurrency(diff)}`}</dd></div>
           </dl>
         </div>
       )}

@@ -1,6 +1,6 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { moagemParaBanco } from "@/lib/propostas/checklist";
 import { registrarHistorico } from "@/lib/propostas/crm-servidor";
@@ -15,8 +15,7 @@ export async function salvarChecklist(
   _prev: ChecklistFormState,
   formData: FormData
 ): Promise<ChecklistFormState> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
 
   const proposta_id = formData.get("proposta_id") as string;
   const segmento_aplicacao = (formData.get("segmento_aplicacao") as string)?.trim();

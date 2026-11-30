@@ -1,15 +1,15 @@
 "use server";
 
+import type { Banco } from "@/lib/supabase/tipos";
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { revalidarProdutos } from "@/lib/revalidar";
 
 export type CatalogoActionState = { error?: string; success?: boolean };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function requireAdmin(): Promise<{ supabase: any } | { error: string }> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+async function requireAdmin(): Promise<{ supabase: Banco } | { error: string }> {
+  const supabase = conectarBanco();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Não autorizado" };
   const { data: u } = await supabase.from("usuarios").select("perfil").eq("id", user.id).single();

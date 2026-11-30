@@ -1,6 +1,6 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 
 export interface PrecificacaoFormState {
@@ -13,8 +13,7 @@ export async function criarSolicitacaoPrecificacao(
   _prev: PrecificacaoFormState,
   formData: FormData
 ): Promise<PrecificacaoFormState> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
 
   const proposta_id = formData.get("proposta_id") as string;
   const item_descricao = (formData.get("item_descricao") as string)?.trim();
@@ -53,8 +52,7 @@ export async function responderSolicitacao(
   _prev: PrecificacaoFormState,
   formData: FormData
 ): Promise<PrecificacaoFormState> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
 
   const solicitacao_id = formData.get("solicitacao_id") as string;
   const preco_respondido = parseFloat(formData.get("preco_respondido") as string);

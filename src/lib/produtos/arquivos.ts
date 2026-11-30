@@ -1,6 +1,7 @@
 // Orquestração de arquivos de produto (envio, remoção e foto da linha) sobre um cliente de banco/armazenamento.
 // Separado das ações do servidor para poder ser testado com um cliente simulado (sem rede).
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import type { Banco } from "@/lib/supabase/tipos";
 import { falha } from "./servidor";
 import { nomeSeguro, validarArquivo, type FinalidadeArquivo } from "./regras";
 import type { Resultado } from "./tipos";
@@ -14,7 +15,7 @@ const invalido = (erro: string): Extract<Resultado, { ok: false }> => ({ ok: fal
 export interface ArquivoEntrada { nome: string; tipoMime: string; tamanho: number; bytes: Uint8Array }
 
 /** Imagens ficam no bucket público (aparecem no catálogo); desenhos e documentos, no privado (link temporário). */
-export async function executarEnvio(supabase: any, produtoId: string, finalidade: FinalidadeArquivo, arquivo: ArquivoEntrada): Promise<Resultado<{ id: string; url: string | null }>> {
+export async function executarEnvio(supabase: Banco, produtoId: string, finalidade: FinalidadeArquivo, arquivo: ArquivoEntrada): Promise<Resultado<{ id: string; url: string | null }>> {
   const { data: produto, error: e1 } = await supabase.from("produtos").select("id, deleted_at").eq("id", produtoId).maybeSingle();
   if (e1) return falha(e1);
   if (!produto || produto.deleted_at) return invalido("Produto não encontrado (pode ter sido excluído).");
@@ -42,7 +43,7 @@ export async function executarEnvio(supabase: any, produtoId: string, finalidade
 }
 
 /** Remove o arquivo (conferindo o vínculo com o produto); só apaga do armazenamento se nenhum outro cadastro usa o mesmo arquivo. */
-export async function executarRemocao(supabase: any, produtoId: string, arquivoId: string): Promise<Resultado<{ avisos: string[] }>> {
+export async function executarRemocao(supabase: Banco, produtoId: string, arquivoId: string): Promise<Resultado<{ avisos: string[] }>> {
   const { data, error } = await supabase.rpc("produto_remover_arquivo", { p_arquivo: arquivoId, p_produto: produtoId });
   if (error) return falha(error);
   const r = data as { storage_path: string | null; bucket: string; ainda_usado: boolean; foto_principal_trocada: boolean };
@@ -56,7 +57,7 @@ export async function executarRemocao(supabase: any, produtoId: string, arquivoI
 }
 
 /** Foto única para os equipamentos da linha: preservar fotos individuais ou substituir todas. Tudo ou nada no banco. */
-export async function executarFotoDaLinha(supabase: any, linhaId: string, modo: "preservar" | "substituir", arquivo: ArquivoEntrada): Promise<Resultado<{ afetados: number; preservados: number }>> {
+export async function executarFotoDaLinha(supabase: Banco, linhaId: string, modo: "preservar" | "substituir", arquivo: ArquivoEntrada): Promise<Resultado<{ afetados: number; preservados: number }>> {
   const v = validarArquivo({ nome: arquivo.nome, tipoMime: arquivo.tipoMime, tamanho: arquivo.tamanho, inicio: arquivo.bytes.slice(0, 16) }, "imagem");
   if (v.erro !== undefined) return invalido(v.erro);
 

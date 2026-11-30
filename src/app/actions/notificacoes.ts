@@ -1,6 +1,6 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { createClient, conectarBanco } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 
 export async function criarNotificacao({
@@ -22,8 +22,7 @@ export async function criarNotificacao({
 }) {
   if (usuarioIds.length === 0) return;
   try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const supabase = createClient() as any;
+    const supabase = conectarBanco();
     await supabase.from("notificacoes").insert(
       usuarioIds.map((uid) => ({
         usuario_id: uid,
@@ -69,8 +68,7 @@ export async function criarNotificacao({
 }
 
 export async function marcarTodasLidas() {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return;
 

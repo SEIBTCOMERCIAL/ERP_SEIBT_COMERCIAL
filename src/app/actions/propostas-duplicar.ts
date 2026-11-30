@@ -1,11 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { carregarEtapas, inserirPropostaComOrganizacao, registrarHistorico, usuarioAtual, validarPrincipal } from "@/lib/propostas/crm-servidor";
 import { STATUS_ENCERRADOS, faltaEstruturaCrm } from "@/lib/propostas/crm";
 import { etapaInicial } from "@/lib/propostas/funil";
+import { totalDaProposta, totalDoItem } from "@/lib/propostas/totais";
 
 function hojeMaisDias(dias: number) {
   const d = new Date();
@@ -22,8 +23,7 @@ export async function duplicarProposta(
   propostaId: string,
   comoComplementar: boolean
 ): Promise<{ error?: string; id?: string; numero?: string }> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const usuario = await usuarioAtual(supabase);
   if (!usuario) return { error: "Não autorizado." };
   if (usuario.perfil !== "admin" && usuario.perfil !== "vendedor_interno") {
@@ -110,7 +110,7 @@ export async function duplicarProposta(
       preco_tabela: it.preco_tabela ?? null,
       preco_unitario: preco,
       ipi_pct: ipi,
-      total: qtd * preco * (1 + ipi / 100),
+      total: totalDoItem(qtd, preco, ipi),
       ordem: it.ordem,
       opcional: Boolean(it.opcional),
       destaque: Boolean(it.destaque),
@@ -124,7 +124,7 @@ export async function duplicarProposta(
     await supabase.from("propostas").delete().eq("id", nova.id);
     return { error: "Não foi possível copiar os itens: " + errItens.message };
   }
-  await supabase.from("propostas").update({ valor_total: itensNovos.reduce((s, i) => s + i.total, 0) }).eq("id", nova.id);
+  await supabase.from("propostas").update({ valor_total: totalDaProposta(itensNovos) }).eq("id", nova.id);
 
   // Checklist técnico (propostas de máquina): copiado para a nova proposta.
   const { data: checklist } = await supabase.from("checklist_tecnico").select("*").eq("proposta_id", propostaId).maybeSingle();

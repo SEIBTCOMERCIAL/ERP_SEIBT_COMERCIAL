@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { usuarioAtual } from "@/lib/propostas/crm-servidor";
 import { faltaEstruturaCrm } from "@/lib/propostas/crm";
 
@@ -15,8 +15,7 @@ interface Resultado {
 const AVISO_SEM_TABELA = "Os jogos de navalhas dependem da atualização do banco de dados (arquivo 026), que ainda não foi aplicada.";
 
 async function exigirAdmin() {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const usuario = await usuarioAtual(supabase);
   if (usuario?.perfil !== "admin") return { erro: "Somente o administrador altera os jogos de navalhas." as const };
   return { supabase };

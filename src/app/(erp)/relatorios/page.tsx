@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import Link from "next/link";
 import { formatCurrency } from "@/lib/utils";
 import { buscarTodos } from "@/lib/supabase/buscar-todos";
@@ -34,8 +34,7 @@ function TabelaResumo({ titulo, rotulo, linhas }: { titulo: string; rotulo: stri
 }
 
 export default async function RelatoriosPage() {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
 
   const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
   const ano = hoje.slice(0, 4);

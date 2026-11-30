@@ -1,7 +1,5 @@
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
-import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -16,14 +14,27 @@ export function formatCurrency(value: number | null | undefined, currency: "BRL"
   }).format(value);
 }
 
+const FUSO = "America/Sao_Paulo";
+const SO_DATA = /^\d{4}-\d{2}-\d{2}$/;
+
+/** "27/11/2026". Data sem horário ("2026-11-27") é mostrada como está (não volta um dia pelo fuso);
+ *  data com horário é mostrada no horário de São Paulo. */
 export function formatDate(date: string | Date | null | undefined): string {
   if (!date) return "—";
-  return format(new Date(date), "dd/MM/yyyy", { locale: ptBR });
+  if (typeof date === "string" && SO_DATA.test(date)) return date.split("-").reverse().join("/");
+  const d = new Date(date);
+  if (isNaN(d.getTime())) return "—";
+  return new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: FUSO }).format(d);
 }
 
+/** "27/11/2026 às 14:30" no horário de São Paulo. */
 export function formatDateTime(date: string | Date | null | undefined): string {
   if (!date) return "—";
-  return format(new Date(date), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR });
+  if (typeof date === "string" && SO_DATA.test(date)) return formatDate(date);
+  const d = new Date(date);
+  if (isNaN(d.getTime())) return "—";
+  const hora = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: FUSO }).format(d);
+  return `${formatDate(d)} às ${hora}`;
 }
 
 export function formatCNPJ(cnpj: string | null | undefined): string {

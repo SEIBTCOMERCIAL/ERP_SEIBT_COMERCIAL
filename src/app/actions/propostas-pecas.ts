@@ -2,12 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { moagemParaBanco } from "@/lib/propostas/checklist";
 import { precoComAjuste } from "@/lib/propostas/revisao";
 import { carregarEtapas, inserirPropostaComOrganizacao, prepararOrganizacao, resolverRepresentante, type OrganizacaoComercialInput } from "@/lib/propostas/crm-servidor";
 import { etapaInicial } from "@/lib/propostas/funil";
+import { totalDaProposta, totalDoItem } from "@/lib/propostas/totais";
 
 export interface ChecklistInput {
   segmento_aplicacao: string;
@@ -59,8 +60,7 @@ export interface CriarPropostaPecasInput {
 export async function criarPropostaPecas(
   input: CriarPropostaPecasInput
 ): Promise<{ error?: string }> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Não autorizado" };
 
@@ -129,7 +129,7 @@ export async function criarPropostaPecas(
       preco_tabela:   item.preco_unitario,
       preco_unitario: precoFinal,
       ipi_pct:        item.ipi_pct,
-      total:          item.quantidade * precoFinal * (1 + item.ipi_pct / 100),
+      total:          totalDoItem(item.quantidade, precoFinal, item.ipi_pct),
       ordem:          idx,
       opcional:       false,
       observacao:     item.observacao?.trim() || null,
@@ -142,7 +142,7 @@ export async function criarPropostaPecas(
     return { error: "Erro ao inserir itens: " + itensErr.message };
   }
 
-  const valor_total = itensPrepared.reduce((s, i) => s + (i.total ?? 0), 0);
+  const valor_total = totalDaProposta(itensPrepared);
   await supabase.from("propostas").update({ valor_total }).eq("id", propostaId);
 
   if (input.checklist) {

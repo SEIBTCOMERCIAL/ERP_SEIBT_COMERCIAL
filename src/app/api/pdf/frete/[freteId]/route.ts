@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/utils";
 
 export async function GET(
@@ -7,8 +7,7 @@ export async function GET(
   { params }: { params: { freteId: string } }
 ) {
   const tipo = new URL(req.url).searchParams.get("tipo") ?? "cliente";
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
 
   const { data: frete } = await supabase
     .from("fretes")

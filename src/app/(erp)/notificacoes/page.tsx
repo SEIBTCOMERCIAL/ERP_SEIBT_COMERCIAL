@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Bell } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { conectarBanco } from "@/lib/supabase/server";
 import { marcarTodasLidas } from "@/app/actions/notificacoes";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
 import { botaoSecundario } from "@/components/ui/estilos";
@@ -26,8 +26,7 @@ interface Notificacao {
 }
 
 export default async function NotificacoesPage() {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase = createClient() as any;
+  const supabase = conectarBanco();
   const { data: { user } } = await supabase.auth.getUser();
 
   const { data: notificacoes } = await supabase
