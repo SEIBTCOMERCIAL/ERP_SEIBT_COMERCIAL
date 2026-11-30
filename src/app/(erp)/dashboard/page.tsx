@@ -1,135 +1,106 @@
 import { createClient } from "@/lib/supabase/server";
-import { DashboardAdmin, DashboardVendedor } from "@/components/dashboard/DashboardAdmin";
+import { buscarTodos } from "@/lib/supabase/buscar-todos";
+import { STATUS_ABERTOS, calcularIndicadores } from "@/lib/propostas/crm";
+import { emPartes, montarAcompanhamentos, type FollowupResumo } from "@/lib/propostas/alertas";
+import { compromissos, desempenhoEquipe, indicadoresGerais, pct, type Meta, type PropostaDashboard } from "@/lib/dashboard/indicadores";
+import { DashboardAdmin, DashboardVendedor, type AlertaDashboard } from "@/components/dashboard/DashboardAdmin";
 
 export const dynamic = "force-dynamic";
+
+const CAMPOS = "id, numero_completo, tipo, status, valor_total, moeda, responsavel_id, cliente_id, atualizado_em, validade_proposta, fechada_em";
+const CAMPOS_CRM = "papel, proposta_principal_id, retomada_prevista";
+
+const hojeSaoPaulo = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function carregarPropostas(supabase: any, responsavel?: string): Promise<PropostaDashboard[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const consulta = (campos: string) => buscarTodos((de, ate) => {
+    let q = supabase.from("propostas").select(campos).is("deleted_at", null);
+    if (responsavel) q = q.eq("responsavel_id", responsavel);
+    return q.order("id").range(de, ate);
+  });
+  try {
+    return (await consulta(`${CAMPOS}, ${CAMPOS_CRM}`)) as PropostaDashboard[];
+  } catch {
+    // Antes do arquivo 022 (sem alternativas/retomada), cada proposta conta como um negócio.
+    return (await consulta(CAMPOS)) as PropostaDashboard[];
+  }
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function carregarFollowups(supabase: any, propostas: PropostaDashboard[]): Promise<FollowupResumo[]> {
+  const ids = propostas.filter((p) => STATUS_ABERTOS.has(p.status)).map((p) => p.id);
+  const partes = await Promise.all(emPartes(ids, 150).map((parte) =>
+    supabase.from("followups").select("proposta_id, data_contato, proxima_acao_data, proxima_acao_tipo, proxima_acao_notas, criado_em").in("proposta_id", parte)));
+  return partes.flatMap((r: { data: FollowupResumo[] | null }) => r.data ?? []);
+}
 
 export default async function DashboardPage() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const supabase = createClient() as any;
-
   const { data: { user } } = await supabase.auth.getUser();
-  const { data: meUsuario } = await supabase
-    .from("usuarios")
-    .select("perfil, nome")
-    .eq("id", user?.id)
-    .single();
+  const { data: eu } = await supabase.from("usuarios").select("perfil, nome").eq("id", user?.id).single();
+  const perfil = eu?.perfil ?? "vendedor_interno";
 
-  const perfil = meUsuario?.perfil ?? "vendedor_interno";
+  const hoje = hojeSaoPaulo();
+  const mesAtual = hoje.slice(0, 7);
+  const [ano, mes] = [Number(hoje.slice(0, 4)), Number(hoje.slice(5, 7))];
+  const rotuloMes = new Date(Date.UTC(ano, mes - 1, 15)).toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" });
 
   if (perfil === "admin") {
-    const hoje = new Date();
-    const [
-      { data: propostas },
-      { data: vendedores },
-      { data: solicitacoesPendentes },
-      { data: metas },
-    ] = await Promise.all([
-      supabase
-        .from("propostas")
-        .select("id, status, valor_total, responsavel_id, atualizado_em")
-        .is("deleted_at", null),
-      supabase
-        .from("usuarios")
-        .select("id, nome")
-        .eq("perfil", "vendedor_interno")
-        .eq("ativo", true),
-      supabase
-        .from("solicitacoes_precificacao")
-        .select("id")
-        .in("status", ["pendente", "em_analise"]),
-      supabase
-        .from("metas")
-        .select("*")
-        .eq("mes", hoje.getMonth() + 1)
-        .eq("ano", hoje.getFullYear()),
+    const [propostas, { data: vendedores }, { data: precificacao }, { data: metasRaw }, { data: prazosRaw }] = await Promise.all([
+      carregarPropostas(supabase),
+      supabase.from("usuarios").select("id, nome").eq("perfil", "vendedor_interno").eq("ativo", true).order("nome"),
+      supabase.from("solicitacoes_precificacao").select("id").in("status", ["pendente", "em_analise"]),
+      supabase.from("metas").select("usuario_id, meta_total_brl, realizado_brl").eq("mes", mes).eq("ano", ano),
+      supabase.from("configuracoes_inatividade_proposta").select("tipo, dias_alerta"),
     ]);
+    const followups = await carregarFollowups(supabase, propostas);
+    const prazos = new Map<string, number>(((prazosRaw ?? []) as Array<{ tipo: string; dias_alerta: number }>).map((p) => [p.tipo, p.dias_alerta]));
+    const metas = (metasRaw ?? []) as Meta[];
+    const g = indicadoresGerais(propostas, followups, prazos, mesAtual);
+    const metaTotal = metas.reduce((s, m) => s + Number(m.meta_total_brl), 0);
+    const metaPct = metaTotal > 0 ? pct(metas.reduce((s, m) => s + Number(m.realizado_brl), 0), metaTotal) : null;
+    const pendentes = (precificacao ?? []).length;
 
-    const all = propostas ?? [];
-    const pipeline = all
-      .filter((p: { status: string }) => !["vendida", "perdida", "desistencia"].includes(p.status))
-      .reduce((a: number, p: { valor_total: number | null }) => a + (p.valor_total ?? 0), 0);
-    const vendidas = all
-      .filter((p: { status: string }) => p.status === "vendida")
-      .reduce((a: number, p: { valor_total: number | null }) => a + (p.valor_total ?? 0), 0);
-    const totalPropostas = all.length;
-    const vendidasCount = all.filter((p: { status: string }) => p.status === "vendida").length;
-    const conversao = totalPropostas > 0 ? Math.round((vendidasCount / totalPropostas) * 100) : 0;
-    const metaTotal = (metas ?? []).reduce((a: number, m: { meta_total_brl: number }) => a + m.meta_total_brl, 0);
-    const realizadoTotal = (metas ?? []).reduce((a: number, m: { realizado_brl: number }) => a + m.realizado_brl, 0);
-    const metaPct = metaTotal > 0 ? Math.round((realizadoTotal / metaTotal) * 100) : 0;
-
-    const byStatus = (status: string) => all.filter((p: { status: string }) => p.status === status);
-    const sumVal = (arr: { valor_total: number | null }[]) => arr.reduce((a, p) => a + (p.valor_total ?? 0), 0);
-
-    const funil = [
-      { etapa: "Em Elaboração", qtd: byStatus("elaboracao").length, valor: sumVal(byStatus("elaboracao")) },
-      { etapa: "Enviadas", qtd: byStatus("enviada").length, valor: sumVal(byStatus("enviada")) },
-      { etapa: "Em Negociação", qtd: byStatus("em_negociacao").length, valor: sumVal(byStatus("em_negociacao")) },
-      { etapa: "Ag. Precificação", qtd: byStatus("aguardando_precificacao").length, valor: sumVal(byStatus("aguardando_precificacao")) },
-      { etapa: "Stand-by", qtd: byStatus("stand_by").length, valor: sumVal(byStatus("stand_by")) },
-    ];
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const equipe = (vendedores ?? []).map((v: any) => {
-      const minhas = all.filter((p: { responsavel_id: string }) => p.responsavel_id === v.id);
-      const vol = sumVal(minhas);
-      const meta = (metas ?? []).find((m: { usuario_id: string }) => m.usuario_id === v.id);
-      const metaPctV = meta && meta.meta_total_brl > 0 ? Math.round((meta.realizado_brl / meta.meta_total_brl) * 100) : 0;
-      return { nome: v.nome, propostas: minhas.length, valor: vol, meta_pct: metaPctV };
-    });
-
-    const semResposta = byStatus("enviada").filter(
-      (p: { atualizado_em: string }) => new Date().getTime() - new Date(p.atualizado_em).getTime() > 7 * 86400000
-    ).length;
-
-    const alertas = [
-      ...(semResposta > 0 ? [{ tipo: "danger" as const, texto: `${semResposta} proposta(s) enviada sem resposta há mais de 7 dias`, link: "/propostas" }] : []),
-      ...((solicitacoesPendentes ?? []).length > 0 ? [{ tipo: "warning" as const, texto: `${(solicitacoesPendentes ?? []).length} solicitação(ões) de precificação pendente`, link: "/precificacao" }] : []),
-      ...(metaPct < 50 ? [{ tipo: "warning" as const, texto: `Equipe em ${metaPct}% da meta — ritmo abaixo do esperado`, link: "/metas" }] : []),
-      ...(metaPct >= 80 ? [{ tipo: "info" as const, texto: `Parabéns! A equipe já atingiu ${metaPct}% da meta do mês.`, link: "/metas" }] : []),
+    const alertas: AlertaDashboard[] = [
+      ...(g.atrasados ? [{ texto: `${g.atrasados} ${g.atrasados === 1 ? "follow-up atrasado" : "follow-ups atrasados"}`, tom: "negativo" as const, link: "/propostas?alerta=atrasado" }] : []),
+      ...(g.parados ? [{ texto: `${g.parados} ${g.parados === 1 ? "proposta sem movimentação" : "propostas sem movimentação"}`, tom: "atencao" as const, link: "/propostas?alerta=parado" }] : []),
+      ...(g.semAcao ? [{ texto: `${g.semAcao} em acompanhamento sem próxima ação`, tom: "atencao" as const, link: "/propostas?alerta=sem_acao" }] : []),
+      ...(g.vencendo ? [{ texto: `${g.vencendo} com validade próxima`, tom: "atencao" as const, link: "/propostas?alerta=vencendo" }] : []),
+      ...(pendentes ? [{ texto: `${pendentes} ${pendentes === 1 ? "precificação pendente" : "precificações pendentes"}`, tom: "atencao" as const, link: "/precificacao" }] : []),
+      ...(metaPct !== null && metaPct < 50 ? [{ texto: `Equipe em ${metaPct}% da meta do mês`, tom: "atencao" as const, link: "/metas" }] : []),
     ];
 
     return (
-      <DashboardAdmin
-        kpis={{ pipeline, vendidas, meta_pct: metaPct, conversao_pct: conversao }}
-        funil={funil}
-        equipe={equipe}
-        alertas={alertas}
-      />
+      <DashboardAdmin mes={rotuloMes}
+        funilAtivo={g.funilAtivo} funilAtivoUsd={g.funilAtivoUsd} negociosAbertos={g.negociosAbertos}
+        vendidoMes={g.vendidoMes} vendidoMesUsd={g.vendidoMesUsd} vendidasMes={g.vendidasMes}
+        metaPct={metaPct} conversao={g.conversao} ganhos={g.ganhos} perdidos={g.perdidos}
+        funil={g.funil} equipe={desempenhoEquipe(propostas, (vendedores ?? []) as Array<{ id: string; nome: string }>, metas)} alertas={alertas} />
     );
   }
 
-  // Vendedor / Representante
-  const hoje = new Date();
-  const [{ data: minhasPropostas }, { data: metaData }, { data: followupsData }] = await Promise.all([
-    supabase
-      .from("propostas")
-      .select("id, numero_completo, status, valor_total, atualizado_em, cliente:cliente_id(razao_social)")
-      .eq("responsavel_id", user?.id)
-      .is("deleted_at", null)
-      .order("atualizado_em", { ascending: false })
-      .limit(20),
-    supabase
-      .from("metas")
-      .select("meta_total_brl, realizado_brl")
-      .eq("usuario_id", user?.id)
-      .eq("mes", hoje.getMonth() + 1)
-      .eq("ano", hoje.getFullYear())
-      .single(),
-    supabase
-      .from("followups")
-      .select("id, proxima_acao_data, proxima_acao_tipo, proposta:proposta_id(numero_completo)")
-      .eq("usuario_id", user?.id)
-      .not("proxima_acao_data", "is", null)
-      .order("proxima_acao_data")
-      .limit(5),
+  // Vendedor e representante: só as próprias propostas (e o banco continua filtrando pelo que cada um pode ver).
+  const [propostas, { data: meta }] = await Promise.all([
+    carregarPropostas(supabase, user?.id),
+    supabase.from("metas").select("meta_total_brl, realizado_brl").eq("usuario_id", user?.id).eq("mes", mes).eq("ano", ano).maybeSingle(),
   ]);
+  const followups = await carregarFollowups(supabase, propostas);
+  const acompanhamentos = montarAcompanhamentos([...followups].sort((a, b) => b.data_contato.localeCompare(a.data_contato) || b.criado_em.localeCompare(a.criado_em)));
+  const ind = calcularIndicadores(propostas.filter((p) => p.moeda !== "USD"));
+  const recentesBase = [...propostas].sort((a, b) => b.atualizado_em.localeCompare(a.atualizado_em)).slice(0, 8);
+  const idsClientes = Array.from(new Set(recentesBase.map((p) => p.cliente_id).filter((v): v is string => Boolean(v))));
+  const { data: clientes } = idsClientes.length ? await supabase.from("clientes").select("id, razao_social, nome_fantasia").in("id", idsClientes) : { data: [] };
+  const nomes = new Map<string, string>(((clientes ?? []) as Array<{ id: string; razao_social: string; nome_fantasia: string | null }>).map((c) => [c.id, (c.nome_fantasia ?? "").trim() || c.razao_social]));
 
   return (
-    <DashboardVendedor
-      propostas={minhasPropostas ?? []}
-      meta={metaData ? { realizado: metaData.realizado_brl, total: metaData.meta_total_brl } : null}
-      followups={followupsData ?? []}
-    />
+    <DashboardVendedor mes={rotuloMes}
+      metaPct={meta && Number(meta.meta_total_brl) > 0 ? pct(Number(meta.realizado_brl), Number(meta.meta_total_brl)) : null}
+      metaRealizado={meta ? Number(meta.realizado_brl) : null} metaTotal={meta ? Number(meta.meta_total_brl) : null}
+      abertos={calcularIndicadores(propostas).negociosAbertos} funilAtivo={ind.funilAtivo}
+      compromissos={compromissos(propostas, acompanhamentos, hoje)}
+      recentes={recentesBase.map((p) => ({ id: p.id, numero_completo: p.numero_completo, status: p.status, valor_total: p.valor_total, moeda: p.moeda, cliente: p.cliente_id ? nomes.get(p.cliente_id) ?? null : null, atualizado_em: p.atualizado_em }))} />
   );
 }
