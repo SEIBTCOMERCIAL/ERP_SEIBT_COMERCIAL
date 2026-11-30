@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle, CalendarClock, ChevronRight, ClipboardCheck, Edit, ExternalLink, Snowflake } from "lucide-react";
+import { ChevronRight, ClipboardCheck, Edit, ExternalLink, MoreHorizontal, Snowflake } from "lucide-react";
+import { Aviso } from "@/components/ui/aviso";
+import { Marcador, type TomMarcador } from "@/components/ui/marcador";
+import { botaoPrimario } from "@/components/ui/estilos";
 import { createClient } from "@/lib/supabase/server";
-import { formatCNPJ, formatCurrency, formatDate, getInitials } from "@/lib/utils";
-import { PropostaStatusBadge, PropostaTipoBadge, TemperaturaBadge } from "@/components/propostas/StatusBadge";
+import { formatCNPJ, formatCurrency, formatDate } from "@/lib/utils";
+import { PropostaStatusBadge, TemperaturaBadge } from "@/components/propostas/StatusBadge";
 import { EtapaDropdown, StatusDropdown, TransferirDropdown } from "@/components/propostas/AcoesPropostaClient";
 import { NovoFollowupForm } from "@/components/followups/NovoFollowupForm";
 import { montarNomeArquivo } from "@/lib/propostas/docx-dados";
@@ -45,6 +48,15 @@ const CANAIS_FOLLOWUP: Record<string, string> = {
   whatsapp: "WhatsApp", telefone: "Telefone", email: "E-mail", visita: "Visita", video: "Vídeo", sms: "SMS", outro: "Outro",
 };
 
+const ABAS_PROPOSTA = [
+  { id: "itens", rotulo: "Itens" },
+  { id: "negociacao", rotulo: "Negociação" },
+  { id: "checklist", rotulo: "Checklist técnico" },
+  { id: "followups", rotulo: "Follow-ups" },
+  { id: "anexos", rotulo: "Anexos" },
+  { id: "historico", rotulo: "Histórico" },
+] as const;
+
 type Followup = {
   id: string; usuario_id: string | null; data_contato: string; canal: string; motivo: string | null; descricao: string | null;
   temperatura: string | null; proxima_acao_data: string | null; proxima_acao_tipo: string | null; proxima_acao_notas: string | null; criado_em: string;
@@ -54,9 +66,9 @@ function Bloco({ id, titulo, contador, acao, children }: { id?: string; titulo: 
   return (
     <section id={id} className="overflow-hidden rounded-xl border border-border bg-card scroll-mt-4">
       <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
-        <h2 className="text-[13px] font-semibold text-foreground">
+        <h2 className="text-label text-foreground">
           {titulo}
-          {contador !== undefined && <span className="ml-2 rounded-full border border-border bg-muted px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">{contador}</span>}
+          {contador !== undefined && <span className="ml-2 text-caption font-normal text-muted-foreground">{contador}</span>}
         </h2>
         {acao}
       </div>
@@ -68,13 +80,13 @@ function Bloco({ id, titulo, contador, acao, children }: { id?: string; titulo: 
 function Campo({ rotulo, valor }: { rotulo: string; valor: React.ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{rotulo}</p>
-      <p className="break-words text-[13px] font-medium text-foreground">{valor}</p>
+      <p className="text-caption text-muted-foreground">{rotulo}</p>
+      <div className="break-words text-body text-foreground">{valor}</div>
     </div>
   );
 }
 
-export default async function DetalhePropostaPage({ params }: { params: { id: string } }) {
+export default async function DetalhePropostaPage({ params, searchParams }: { params: { id: string }; searchParams: { aba?: string } }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const supabase = createClient() as any;
 
@@ -245,103 +257,184 @@ export default async function DetalhePropostaPage({ params }: { params: { id: st
   const idProximaAcaoAberta = proximaAcao?.id;
   const situacaoFollowup = (f: Followup) => {
     if (!f.proxima_acao_data) return null;
-    if (f.id !== idProximaAcaoAberta) return { texto: "Cumprida", cls: "bg-green-50 text-green-700 border-green-200" };
-    if (encerrada) return { texto: "Encerrada", cls: "bg-slate-100 text-slate-600 border-slate-200" };
+    if (f.id !== idProximaAcaoAberta) return { texto: "Cumprida", tom: "positivo" as TomMarcador };
+    if (encerrada) return { texto: "Encerrada", tom: "neutro" as TomMarcador };
     return f.proxima_acao_data < hoje
-      ? { texto: "Atrasada", cls: "bg-red-50 text-red-700 border-red-200" }
-      : { texto: "Pendente", cls: "bg-amber-50 text-amber-700 border-amber-200" };
+      ? { texto: "Atrasada", tom: "negativo" as TomMarcador }
+      : { texto: "Pendente", tom: "atencao" as TomMarcador };
   };
 
   const mercadoTexto = proposta.mercado === "exportacao" ? `Exportação${p2.pais_destino ? ` · ${p2.pais_destino}` : ""}` : "Nacional";
 
-  return (
-    <div className="flex flex-col">
-      <div className="flex shrink-0 items-center gap-2 border-b border-border bg-card px-4 py-3 text-[12px] text-muted-foreground sm:px-7">
-        <Link href="/propostas" className="text-[#2074B9] hover:underline">Propostas</Link>
-        <ChevronRight className="h-3 w-3" />
-        <span className="font-mono font-bold text-foreground">{proposta.numero_completo}</span>
-      </div>
+  const abaAtual = ABAS_PROPOSTA.some((a) => a.id === searchParams.aba && (a.id !== "checklist" || proposta.tipo === "maquina")) ? searchParams.aba! : "itens";
+  const abas = ABAS_PROPOSTA.filter((a) => a.id !== "checklist" || proposta.tipo === "maquina").map((a) => ({
+    ...a,
+    contador: a.id === "itens" ? itens.length : a.id === "followups" ? followups.length : a.id === "anexos" && anexosDisponivel ? anexos.length : a.id === "historico" ? eventos.length : undefined,
+    alerta: a.id === "followups" && (acaoAtrasada || semAcao),
+  }));
+  const pedidoDez = (proposta as { numero_pedido_dez?: string | null }).numero_pedido_dez ?? null;
+  const cartao = "rounded-xl border border-border bg-card px-4 py-3";
+  const rotuloCartao = "text-caption text-muted-foreground";
 
-      {/* 1. Cabeçalho */}
-      <header className="flex flex-col gap-3 border-b border-border bg-card px-4 py-4 sm:px-7 lg:flex-row lg:items-start lg:justify-between">
+  return (
+    <div className="flex min-w-0 flex-col gap-4 px-4 py-5 sm:px-6">
+      <nav aria-label="Navegação" className="flex items-center gap-1.5 text-caption text-muted-foreground">
+        <Link href="/propostas" className="text-seibt-blue hover:underline">Propostas</Link>
+        <ChevronRight className="h-3 w-3" aria-hidden />
+        <span className="font-mono font-medium text-foreground">{proposta.numero_completo}</span>
+      </nav>
+
+      {/* Cabeçalho: número, cliente, situação e ações principais */}
+      <header className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-mono text-[22px] font-bold tracking-tight text-foreground">{proposta.numero_completo}</h1>
+            <h1 className="font-mono text-2xl font-semibold tracking-tight text-foreground">{proposta.numero_completo}</h1>
             <PropostaStatusBadge status={proposta.status} />
-            <PropostaTipoBadge tipo={proposta.tipo} />
-            {etapaAtual && (
-              <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/50 px-2 py-0.5 text-[11px] font-semibold text-foreground">
-                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: etapaAtual.cor }} />{etapaAtual.nome}
-              </span>
-            )}
-            <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold ${proposta.papel === "complementar" ? "bg-purple-50 text-purple-700" : "bg-blue-50 text-blue-700"}`}>
-              {proposta.papel === "complementar" ? "Complementar" : "Principal"}
-            </span>
-            <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">{mercadoTexto}</span>
-            <TemperaturaBadge temperatura={proposta.temperatura} />
+            {pedidoDez && <span className="inline-flex items-center gap-1 rounded-md bg-success-bg px-2 py-0.5 text-caption font-medium text-success-text"><ClipboardCheck className="h-3.5 w-3.5" aria-hidden />Pedido {pedidoDez}</span>}
           </div>
-          <p className="mt-1.5 line-clamp-2 text-[14px] font-medium text-foreground">{produtoPrincipal}</p>
-          {clienteInfo && (
-            <p className="mt-0.5 text-[12px] text-muted-foreground">
-              <Link href={`/clientes/${clienteInfo.id}`} className="text-[#2074B9] hover:underline">{clienteInfo.razao_social}</Link>
-            </p>
-          )}
+          <p className="mt-1 line-clamp-2 text-body font-medium text-foreground">{produtoPrincipal}</p>
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-small text-muted-foreground">
+            {clienteInfo && <Link href={`/clientes/${clienteInfo.id}`} className="text-seibt-blue hover:underline">{clienteInfo.razao_social}</Link>}
+            <span>{TIPO_LABELS[proposta.tipo] ?? proposta.tipo} · {mercadoTexto} · {proposta.papel === "complementar" ? "Complementar" : "Principal"}</span>
+            {proposta.temperatura && <TemperaturaBadge temperatura={proposta.temperatura} />}
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <StatusDropdown
-            propostaId={proposta.id}
-            statusAtual={proposta.status}
-            temAlternativas={alternativas.length > 0}
-            motivos={motivos.ativos}
-          />
-          <Link href={`/propostas/${proposta.id}/editar`} className="flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-[12px] font-medium transition-colors hover:border-[#2074B9]">
-            <Edit className="h-3.5 w-3.5" />Editar
-          </Link>
+          <StatusDropdown propostaId={proposta.id} statusAtual={proposta.status} temAlternativas={alternativas.length > 0} motivos={motivos.ativos} />
+          <GerarDocxBtn propostaId={proposta.id} nomeArquivo={nomeArquivo} checklistCompleto={proposta.tipo !== "maquina" || !!checklist?.completo} />
+          <Link href={`/propostas/${proposta.id}/editar`} className={botaoPrimario}><Edit className="h-4 w-4" aria-hidden />Editar</Link>
           {(usuario?.perfil === "admin" || usuario?.perfil === "vendedor_interno") && (
-            <DuplicarPropostaBtn propostaId={proposta.id} numero={proposta.numero_completo} podeComplementar={estruturaCrm} />
+            <details className="relative">
+              <summary className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-lg border border-border bg-card text-muted-foreground hover:bg-muted [&::-webkit-details-marker]:hidden" aria-label="Mais ações">
+                <MoreHorizontal className="h-4 w-4" aria-hidden />
+              </summary>
+              <div className="absolute right-0 z-30 mt-1 flex w-56 flex-col gap-2 rounded-lg border border-border bg-card p-2 shadow-lg">
+                <DuplicarPropostaBtn propostaId={proposta.id} numero={proposta.numero_completo} podeComplementar={estruturaCrm} />
+                {usuario?.perfil === "admin" && <ExcluirPropostaBtn propostaId={proposta.id} numero={proposta.numero_completo} />}
+                {!pedidoDez && (proposta.status === "vendida" || proposta.status === "em_negociacao" || proposta.status === "enviada") && (
+                  <Link href={`/pedidos/reconciliar?numero=${encodeURIComponent(proposta.numero_completo)}`} className="flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-small font-medium text-foreground hover:bg-muted">
+                    <ClipboardCheck className="h-3.5 w-3.5" aria-hidden />Registrar pedido DEZ
+                  </Link>
+                )}
+              </div>
+            </details>
           )}
-          {usuario?.perfil === "admin" && <ExcluirPropostaBtn propostaId={proposta.id} numero={proposta.numero_completo} />}
         </div>
       </header>
 
-      {/* Alertas */}
+      {/* Alertas que exigem ação */}
       {(acaoAtrasada || semAcao || vencendo || vencida || proposta.status === "stand_by" || motivoEncerramento || (proposta.status === "vendida" && alternativas.some((a) => !STATUS_ENCERRADOS.has(a.status)))) && (
-        <div className="flex flex-col gap-2 px-4 pt-4 sm:px-7">
-          {acaoAtrasada && <p className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-[12px] text-red-800"><CalendarClock className="h-4 w-4 shrink-0" />Follow-up atrasado: a próxima ação era para {formatDate(proximaAcao!.proxima_acao_data)}.</p>}
-          {semAcao && <p className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-[12px] text-amber-800"><AlertTriangle className="h-4 w-4 shrink-0" />Esta proposta está em acompanhamento e não tem próxima ação definida. Registre um follow-up com a próxima ação.</p>}
-          {vencendo && <p className="flex items-center gap-2 rounded-lg border border-yellow-300 bg-yellow-50 p-3 text-[12px] text-yellow-900"><CalendarClock className="h-4 w-4 shrink-0" />A validade da proposta {diasValidade === 0 ? "vence hoje" : `vence em ${diasValidade} dias`} ({formatDate(proposta.validade_proposta)}).</p>}
-          {vencida && <p className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-[12px] text-red-800"><CalendarClock className="h-4 w-4 shrink-0" />A validade da proposta venceu em {formatDate(proposta.validade_proposta)}.</p>}
+        <div className="flex flex-col gap-2">
+          {acaoAtrasada && <Aviso tipo="erro">Follow-up atrasado: a próxima ação era para {formatDate(proximaAcao!.proxima_acao_data)}.</Aviso>}
+          {semAcao && <Aviso tipo="alerta">Esta proposta está em acompanhamento e não tem próxima ação definida. Registre um follow-up com a próxima ação.</Aviso>}
+          {vencendo && <Aviso tipo="alerta">A validade da proposta {diasValidade === 0 ? "vence hoje" : `vence em ${diasValidade} dias`} ({formatDate(proposta.validade_proposta)}).</Aviso>}
+          {vencida && <Aviso tipo="erro">A validade da proposta venceu em {formatDate(proposta.validade_proposta)}.</Aviso>}
           {proposta.status === "stand_by" && (
-            <p className="flex items-start gap-2 rounded-lg border border-cyan-200 bg-cyan-50 p-3 text-[12px] text-cyan-900"><Snowflake className="mt-0.5 h-4 w-4 shrink-0" /><span>Proposta congelada{p2.retomada_prevista ? ` — retomada prevista para ${formatDate(p2.retomada_prevista)}` : ""}.{motivoCongelamento ? ` Motivo: ${motivoCongelamento}.` : ""}</span></p>
+            <Aviso tipo="info"><span className="inline-flex items-start gap-1.5"><Snowflake className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />Proposta congelada{p2.retomada_prevista ? ` — retomada prevista para ${formatDate(p2.retomada_prevista)}` : ""}.{motivoCongelamento ? ` Motivo: ${motivoCongelamento}.` : ""}</span></Aviso>
           )}
           {motivoEncerramento && (
-            <p className="rounded-lg border border-border bg-muted/40 p-3 text-[12px] text-foreground">
+            <Aviso tipo="info">
               <strong>{proposta.status === "complementar_nao_selecionada" ? "Motivo da classificação:" : "Motivo do encerramento:"}</strong> {motivoEncerramento}
               {proposta.status === "complementar_nao_selecionada" && <span className="block text-muted-foreground">Esta proposta não conta como perda e fica no histórico do negócio.</span>}
-            </p>
+            </Aviso>
           )}
           {proposta.status === "vendida" && alternativas.some((a) => !STATUS_ENCERRADOS.has(a.status)) && (
-            <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-[12px] text-amber-800">
-              O cliente escolheu esta alternativa. Marque as outras ainda abertas como &quot;Alternativa não selecionada pelo cliente&quot; — assim elas não contam como perda.
-            </p>
+            <Aviso tipo="alerta">O cliente escolheu esta alternativa. Marque as outras ainda abertas como &quot;Alternativa não selecionada pelo cliente&quot; — assim elas não contam como perda.</Aviso>
           )}
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-5 p-4 sm:p-7 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="flex min-w-0 flex-col gap-5">
-          {/* 2. Resumo comercial */}
+      {/* O essencial em quatro cartões */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className={cartao}>
+          <p className={rotuloCartao}>Valor total</p>
+          <p className="mt-0.5 font-mono text-title tabular-nums text-foreground">{proposta.valor_total != null ? formatCurrency(proposta.valor_total, moeda) : "—"}</p>
+          <p className="text-caption text-muted-foreground">{moeda === "USD" ? "Dólar (USD)" : "Real (BRL)"}</p>
+        </div>
+        <div className={cartao}>
+          <p className={`${rotuloCartao} mb-1`}>Etapa do funil</p>
+          <EtapaDropdown propostaId={proposta.id} numero={proposta.numero_completo} etapaAtualId={etapaAtual?.id ?? null} etapas={etapas}
+            temProximaAcao={temProximaAcaoFutura} motivos={{ perda: motivos.ativos.perda, congelamento: motivos.ativos.congelamento }} encerrada={encerrada} />
+        </div>
+        <div className={cartao}>
+          <p className={rotuloCartao}>Validade</p>
+          <p className={`mt-0.5 text-title ${vencida ? "text-danger-text dark:text-red-300" : vencendo ? "text-warning-text dark:text-amber-300" : "text-foreground"}`}>{proposta.validade_proposta ? formatDate(proposta.validade_proposta) : "—"}</p>
+          <p className="text-caption text-muted-foreground">{proposta.enviada_em ? `Enviada em ${formatDate(proposta.enviada_em)}` : `Criada em ${formatDate(proposta.criado_em)}`}</p>
+        </div>
+        <div className={cartao}>
+          <div className="flex items-center justify-between gap-2">
+            <p className={rotuloCartao}>Responsável</p>
+            <TransferirDropdown propostaId={proposta.id} responsavelAtualId={proposta.responsavel_id} vendedores={vendedores.map((v) => ({ id: v.id, nome: v.nome }))} />
+          </div>
+          <p className="mt-0.5 truncate text-title text-foreground">{responsavelInfo?.nome ?? "—"}</p>
+        </div>
+      </div>
+
+      {/* Abas: só a aba aberta é carregada */}
+      <nav aria-label="Seções da proposta" className="-mx-4 flex gap-1 overflow-x-auto border-b border-border px-4 sm:mx-0 sm:px-0">
+        {abas.map((a) => (
+          <Link key={a.id} href={a.id === "itens" ? `/propostas/${proposta.id}` : `/propostas/${proposta.id}?aba=${a.id}`} scroll={false} aria-current={abaAtual === a.id ? "page" : undefined}
+            className={`-mb-px flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-body ${abaAtual === a.id ? "border-seibt-navy font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+            {a.rotulo}
+            {a.contador !== undefined && <span className={`text-caption ${a.alerta ? "font-medium text-warning-text dark:text-amber-300" : "text-muted-foreground"}`}>{a.contador}</span>}
+            {a.alerta && a.contador === undefined && <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-label="requer atenção" />}
+          </Link>
+        ))}
+      </nav>
+
+      {abaAtual === "itens" && (
+        <Bloco titulo="Itens cotados" contador={itens.length} acao={proposta.valor_total != null ? <span className="font-mono text-body font-semibold text-foreground">{formatCurrency(proposta.valor_total, moeda)}</span> : undefined}>
+          {itens.length === 0 ? (
+            <p className="py-2 text-center text-small text-muted-foreground">Nenhum item cadastrado. {p2.descricao_livre ? "A proposta foi criada só com número e descrição inicial." : ""}</p>
+          ) : (
+            <div className="-mx-4 overflow-x-auto sm:-mx-5">
+              <table className="w-full min-w-[680px] text-body">
+                <thead>
+                  <tr>
+                    {[...(cabecalhoDisponivel ? ["Cab."] : []), "#", "Descrição", "Qtd.", "Preço unit.", "Desc./Acrésc.", "IPI", "Total"].map((h) => (
+                      <th key={h} className={`bg-muted px-3 py-2.5 text-caption font-medium text-muted-foreground ${["Qtd.", "Preço unit.", "Desc./Acrésc.", "IPI", "Total"].includes(h) ? "text-right" : "text-left"}`}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {itens.map((item, idx) => (
+                    <tr key={item.id} className="border-t border-border/70">
+                      {cabecalhoDisponivel && <td className="px-2 py-3 text-center"><CabecalhoItemBtn propostaId={proposta.id} itemId={item.id} ativo={Boolean(item.destaque)} podeEditar={podeEditarItens} /></td>}
+                      <td className="px-3 py-3 text-caption text-muted-foreground">{item.numero_item ?? idx + 1}</td>
+                      <td className="max-w-[320px] px-3 py-3 text-foreground">
+                        <p className="line-clamp-2">{item.descricao}</p>
+                        {item.opcional && <span className="text-caption font-medium text-warning-text dark:text-amber-300">Opcional</span>}
+                      </td>
+                      <td className="px-3 py-3 text-right tabular-nums">{item.quantidade}</td>
+                      <td className="px-3 py-3 text-right font-mono tabular-nums">{formatCurrency(item.preco_unitario, moeda)}</td>
+                      <td className={`px-3 py-3 text-right ${Number(item.desconto_pct) < 0 ? "font-medium text-warning-text dark:text-amber-300" : "text-muted-foreground"}`}>{!item.desconto_pct ? "—" : Number(item.desconto_pct) < 0 ? `+ ${Math.abs(Number(item.desconto_pct))}%` : `− ${item.desconto_pct}%`}</td>
+                      <td className="px-3 py-3 text-right text-muted-foreground">{item.ipi_pct ?? 0}%</td>
+                      <td className="px-3 py-3 text-right font-mono font-semibold tabular-nums">{item.total ? formatCurrency(item.total, moeda) : "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot className="text-small">
+                  <tr className="border-t border-border"><td colSpan={cabecalhoDisponivel ? 7 : 6} className="px-3 py-2 text-right text-muted-foreground">Subtotal sem IPI</td><td className="px-3 py-2 text-right font-mono font-semibold tabular-nums">{formatCurrency(totalSemIpi, moeda)}</td></tr>
+                  <tr><td colSpan={cabecalhoDisponivel ? 7 : 6} className="px-3 py-2 text-right text-muted-foreground">Impostos (IPI)</td><td className="px-3 py-2 text-right font-mono font-semibold tabular-nums">{formatCurrency(Math.max(0, totalComIpi - totalSemIpi), moeda)}</td></tr>
+                  <tr className="bg-muted/50"><td colSpan={cabecalhoDisponivel ? 7 : 6} className="px-3 py-2 text-right font-medium text-foreground">Total com IPI</td><td className="px-3 py-2 text-right font-mono text-body font-semibold tabular-nums">{formatCurrency(totalComIpi, moeda)}</td></tr>
+                </tfoot>
+              </table>
+            </div>
+          )}
+          <p className="mt-3 text-small text-muted-foreground">
+            Para incluir, remover ou mudar itens, quantidades e descontos, use <Link href={`/propostas/${proposta.id}/editar`} className="font-medium text-seibt-blue hover:underline">Editar</Link> — ao salvar, a proposta ganha a próxima letra de revisão.
+          </p>
+        </Bloco>
+      )}
+
+      {abaAtual === "negociacao" && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
           <Bloco titulo="Resumo comercial">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2"><Campo rotulo="Produto / equipamento" valor={produtoPrincipal} /></div>
-              {p2.descricao_livre && itens.length > 0 && <div className="sm:col-span-2"><Campo rotulo="Descrição" valor={<span className="whitespace-pre-line">{p2.descricao_livre}</span>} /></div>}
-              {p2.descricao_livre && itens.length === 0 && <div className="sm:col-span-2"><Campo rotulo="Descrição inicial" valor={<span className="whitespace-pre-line">{p2.descricao_livre}</span>} /></div>}
-              <Campo rotulo="Valor total" valor={proposta.valor_total != null ? <span className="font-mono text-[16px] font-bold">{formatCurrency(proposta.valor_total, moeda)}</span> : "—"} />
-              <Campo rotulo="Moeda" valor={moeda === "USD" ? "Dólar (USD)" : "Real (BRL)"} />
-              <Campo rotulo="Validade" valor={proposta.validade_proposta ? formatDate(proposta.validade_proposta) : "—"} />
+              {p2.descricao_livre && <div className="sm:col-span-2"><Campo rotulo={itens.length ? "Descrição" : "Descrição inicial"} valor={<span className="whitespace-pre-line">{p2.descricao_livre}</span>} /></div>}
               <Campo rotulo="Condição de pagamento" valor={proposta.condicao_pagamento ?? "—"} />
               <Campo rotulo="Prazo de entrega" valor={proposta.prazo_entrega ?? "—"} />
-              <Campo rotulo="Responsável" valor={responsavelInfo?.nome ?? "—"} />
               <Campo rotulo="Origem" valor={proposta.canal_origem ? CANAIS[proposta.canal_origem] ?? proposta.canal_origem : "—"} />
               <Campo rotulo="Tipo / mercado" valor={`${TIPO_LABELS[proposta.tipo] ?? proposta.tipo} · ${mercadoTexto}`} />
               <Campo rotulo="Criada em" valor={formatDate(proposta.criado_em)} />
@@ -350,263 +443,146 @@ export default async function DetalhePropostaPage({ params }: { params: { id: st
             </div>
             {proposta.observacoes && (
               <div className="mt-4 border-t border-border pt-4">
-                <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Observações</p>
-                <p className="whitespace-pre-line text-[13px] text-foreground">{proposta.observacoes}</p>
+                <p className="mb-1 text-caption font-medium text-muted-foreground">Observações</p>
+                <p className="whitespace-pre-line text-body text-foreground">{proposta.observacoes}</p>
               </div>
             )}
             {(p2.contato_nome || p2.contato_email || p2.contato_telefone) && (
               <div className="mt-4 grid grid-cols-1 gap-3 border-t border-border pt-4 sm:grid-cols-3">
                 {p2.contato_nome && <Campo rotulo="Contato" valor={p2.contato_nome} />}
-                {p2.contato_email && <Campo rotulo="E-mail" valor={<a href={`mailto:${p2.contato_email}`} className="text-[#2074B9] hover:underline">{p2.contato_email}</a>} />}
-                {p2.contato_telefone && <Campo rotulo="Telefone" valor={<a href={`tel:${p2.contato_telefone}`} className="text-[#2074B9] hover:underline">{p2.contato_telefone}</a>} />}
+                {p2.contato_email && <Campo rotulo="E-mail" valor={<a href={`mailto:${p2.contato_email}`} className="text-seibt-blue hover:underline">{p2.contato_email}</a>} />}
+                {p2.contato_telefone && <Campo rotulo="Telefone" valor={<a href={`tel:${p2.contato_telefone}`} className="text-seibt-blue hover:underline">{p2.contato_telefone}</a>} />}
               </div>
             )}
           </Bloco>
-
-          {/* 3. Itens cotados */}
-          <Bloco
-            titulo="Itens cotados"
-            contador={itens.length}
-            acao={proposta.valor_total != null ? <span className="font-mono text-[13px] font-bold text-foreground">{formatCurrency(proposta.valor_total, moeda)}</span> : undefined}
-          >
-            {itens.length === 0 ? (
-              <p className="py-2 text-center text-[12px] text-muted-foreground">Nenhum item cadastrado. {p2.descricao_livre ? "A proposta foi criada só com número e descrição inicial." : ""}</p>
-            ) : (
-              <div className="-mx-4 overflow-x-auto sm:-mx-5">
-                <table className="w-full min-w-[640px]">
-                  <thead>
-                    <tr className="bg-muted/40">
-                      {[...(cabecalhoDisponivel ? ["Cab."] : []), "#", "Descrição", "Qtd.", "Preço unit.", "Desc./Acrésc.", "IPI%", "Total"].map((h) => (
-                        <th key={h} className="border-b border-border px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{h}</th>
+          <div className="flex min-w-0 flex-col gap-4">
+            <div className={`${cartao} flex flex-col gap-2`}>
+              <p className={rotuloCartao}>Representante</p>
+              <RepresentanteProposta propostaId={proposta.id} atualId={proposta.representante_id ?? null} representantes={representantesLista} podeEditar={podeEditarRepresentante} />
+            </div>
+            {(propostaPrincipal || alternativas.length > 0) && (
+              <div className={cartao}>
+                {propostaPrincipal && (
+                  <div className="mb-3">
+                    <p className={`${rotuloCartao} mb-1`}>Proposta principal</p>
+                    <Link href={`/propostas/${propostaPrincipal.id}`} className="font-mono text-body font-medium text-seibt-blue hover:underline">{propostaPrincipal.numero_completo}</Link>
+                  </div>
+                )}
+                {alternativas.length > 0 && (
+                  <>
+                    <p className={`${rotuloCartao} mb-2`}>Alternativas do mesmo negócio</p>
+                    <div className="flex flex-col gap-1.5">
+                      {alternativas.map((a) => (
+                        <Link key={a.id} href={`/propostas/${a.id}`} className="flex items-center justify-between gap-2 rounded-lg border border-border px-2.5 py-1.5 hover:bg-muted">
+                          <span className="font-mono text-small font-medium text-seibt-blue">{a.numero_completo}</span>
+                          <PropostaStatusBadge status={a.status as Proposta["status"]} />
+                        </Link>
                       ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {itens.map((item, idx) => (
-                      <tr key={item.id} className="border-b border-border last:border-0">
-                        {cabecalhoDisponivel && (
-                          <td className="px-2 py-2.5 text-center">
-                            <CabecalhoItemBtn propostaId={proposta.id} itemId={item.id} ativo={Boolean(item.destaque)} podeEditar={podeEditarItens} />
-                          </td>
-                        )}
-                        <td className="px-3 py-2.5 text-[11px] text-muted-foreground">{item.numero_item ?? idx + 1}</td>
-                        <td className="max-w-[260px] px-3 py-2.5 text-[12px] text-foreground">
-                          <p className="line-clamp-2">{item.descricao}</p>
-                          {item.opcional && <span className="text-[10px] font-semibold text-amber-600">Opcional</span>}
-                        </td>
-                        <td className="px-3 py-2.5 text-center text-[12px]">{item.quantidade}</td>
-                        <td className="px-3 py-2.5 font-mono text-[12px]">{formatCurrency(item.preco_unitario, moeda)}</td>
-                        <td className={`px-3 py-2.5 text-[12px] ${Number(item.desconto_pct) < 0 ? "font-semibold text-amber-700" : "text-muted-foreground"}`}>{!item.desconto_pct ? "—" : Number(item.desconto_pct) < 0 ? `+ ${Math.abs(Number(item.desconto_pct))}%` : `− ${item.desconto_pct}%`}</td>
-                        <td className="px-3 py-2.5 text-[12px] text-muted-foreground">{item.ipi_pct ?? 0}%</td>
-                        <td className="px-3 py-2.5 font-mono text-[12px] font-semibold">{item.total ? formatCurrency(item.total, moeda) : "—"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                  <tfoot>
-                    <tr className="bg-muted/20"><td colSpan={cabecalhoDisponivel ? 7 : 6} className="px-3 py-2 text-right text-[11px] font-semibold text-muted-foreground">Subtotal sem IPI</td><td className="px-3 py-2 font-mono text-[12px] font-bold">{formatCurrency(totalSemIpi, moeda)}</td></tr>
-                    <tr className="bg-muted/20"><td colSpan={cabecalhoDisponivel ? 7 : 6} className="px-3 py-2 text-right text-[11px] font-semibold text-muted-foreground">Impostos (IPI)</td><td className="px-3 py-2 font-mono text-[12px] font-bold">{formatCurrency(Math.max(0, totalComIpi - totalSemIpi), moeda)}</td></tr>
-                    <tr className="bg-muted/30"><td colSpan={cabecalhoDisponivel ? 7 : 6} className="px-3 py-2 text-right text-[11px] font-semibold text-muted-foreground">Total com IPI</td><td className="px-3 py-2 font-mono text-[13px] font-bold">{formatCurrency(totalComIpi, moeda)}</td></tr>
-                  </tfoot>
-                </table>
+                    </div>
+                    <p className="mt-2 text-caption text-muted-foreground">Contam no valor apresentado; no funil ativo vale só a maior alternativa aberta.</p>
+                  </>
+                )}
               </div>
             )}
-            <p className="mt-3 text-[12px] text-muted-foreground">
-              Para incluir, remover ou mudar itens, quantidades e descontos, use <Link href={`/propostas/${proposta.id}/editar`} className="font-semibold text-[#2074B9] hover:underline">Editar</Link> — ao salvar, a proposta ganha a próxima letra de revisão.
-            </p>
-          </Bloco>
-
-          {/* 4. Checklist técnico (máquinas) */}
-          {proposta.tipo === "maquina" && (
-            <Bloco
-              titulo="Checklist Técnico da Aplicação"
-              acao={checklist?.completo ? <span className="rounded border border-green-200 bg-green-50 px-2 py-0.5 text-[10px] font-bold text-green-700">Completo</span> : undefined}
-            >
-              <ChecklistTecnicoForm propostaId={proposta.id} checklist={checklist} />
-              <div className="mt-5 border-t border-border pt-5">
-                <ObservacoesTecnicas propostaId={proposta.id} inicial={checklist?.observacoes_tecnicas ?? null} />
+            <div className={cartao}>
+              <p className={`${rotuloCartao} mb-2`}>Organização comercial</p>
+              {estruturaCrm ? (
+                <OrganizacaoPropostaForm propostaId={proposta.id} mercadoAtual={proposta.mercado} paisDestinoAtual={p2.pais_destino ?? null} papelAtual={proposta.papel}
+                  propostaPrincipalAtualId={proposta.proposta_principal_id} propostasPrincipais={propostasPrincipais} />
+              ) : (
+                <Aviso tipo="alerta">Mercado, país de destino e alternativas ficam disponíveis depois da atualização do banco de dados do CRM (arquivo 022).</Aviso>
+              )}
+            </div>
+            {clienteInfo && (
+              <div className={cartao}>
+                <p className={`${rotuloCartao} mb-1`}>Cliente</p>
+                <p className="text-body font-medium text-foreground">{clienteInfo.razao_social}</p>
+                <p className="mt-0.5 text-caption text-muted-foreground">
+                  {[clienteInfo.cnpj ? formatCNPJ(clienteInfo.cnpj) : null, [clienteInfo.cidade, clienteInfo.estado].filter(Boolean).join("/") || null, clienteInfo.pais && clienteInfo.pais.toLowerCase() !== "brasil" ? clienteInfo.pais : null].filter(Boolean).join(" · ")}
+                </p>
+                <Link href={`/clientes/${clienteInfo.id}`} className="mt-2 inline-flex items-center gap-1 text-small font-medium text-seibt-blue hover:underline">Ver cliente completo<ExternalLink className="h-3.5 w-3.5" aria-hidden /></Link>
               </div>
-            </Bloco>
-          )}
+            )}
+            {pedidoDez && (
+              <div className="rounded-xl border border-green-200 bg-success-bg px-4 py-3 dark:border-green-900 dark:bg-green-950">
+                <p className="mb-1 text-caption font-medium text-success-text dark:text-green-200">Pedido DEZ</p>
+                <p className="font-mono text-body font-semibold text-success-text dark:text-green-200">{pedidoDez}</p>
+                {(proposta as { valor_pedido_real?: number | null }).valor_pedido_real != null && <p className="mt-1 font-mono text-small font-semibold text-foreground">{formatCurrency((proposta as { valor_pedido_real?: number | null }).valor_pedido_real!)}</p>}
+                {(proposta as { data_pedido_dez?: string | null }).data_pedido_dez && <p className="text-caption text-muted-foreground">{formatDate((proposta as { data_pedido_dez?: string | null }).data_pedido_dez!)}</p>}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
-          {/* 5. Follow-ups */}
-          <Bloco id="followups" titulo="Follow-ups" contador={followups.length}>
-            {proximaAcao?.proxima_acao_data && !encerrada && (
-              <div className={`mb-4 rounded-lg border p-3 text-[12px] ${acaoAtrasada ? "border-red-200 bg-red-50 text-red-800" : "border-amber-200 bg-amber-50 text-amber-900"}`}>
+      {abaAtual === "checklist" && proposta.tipo === "maquina" && (
+        <Bloco titulo="Checklist técnico da aplicação" acao={checklist?.completo ? <span className="rounded-md bg-success-bg px-2 py-0.5 text-caption font-medium text-success-text">Completo</span> : undefined}>
+          <ChecklistTecnicoForm propostaId={proposta.id} checklist={checklist} />
+          <div className="mt-5 border-t border-border pt-5">
+            <ObservacoesTecnicas propostaId={proposta.id} inicial={checklist?.observacoes_tecnicas ?? null} />
+          </div>
+        </Bloco>
+      )}
+
+      {abaAtual === "followups" && (
+        <Bloco id="followups" titulo="Follow-ups" contador={followups.length}>
+          {proximaAcao?.proxima_acao_data && !encerrada && (
+            <div className="mb-4">
+              <Aviso tipo={acaoAtrasada ? "erro" : "alerta"}>
                 <strong>Próxima ação:</strong> {proximaAcao.proxima_acao_tipo ?? "Ação"} em {formatDate(proximaAcao.proxima_acao_data)}
                 {proximaAcao.usuario_id && nomes.get(proximaAcao.usuario_id) ? ` · responsável: ${nomes.get(proximaAcao.usuario_id)}` : ""}
                 {proximaAcao.proxima_acao_notas ? ` — ${proximaAcao.proxima_acao_notas}` : ""}
-              </div>
-            )}
-            {followups.length === 0 ? (
-              <p className="py-3 text-center text-[12px] text-muted-foreground">Nenhum follow-up registrado ainda</p>
-            ) : (
-              <ul className="flex flex-col divide-y divide-border">
-                {followups.map((f) => {
-                  const situacao = situacaoFollowup(f);
-                  return (
-                    <li key={f.id} className="py-3 first:pt-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[12px] font-bold text-foreground">{CANAIS_FOLLOWUP[f.canal] ?? f.canal}</span>
-                        <TemperaturaBadge temperatura={f.temperatura} />
-                        <span className="ml-auto text-[11px] text-muted-foreground">{formatDate(f.data_contato)}{f.usuario_id && nomes.get(f.usuario_id) ? ` · ${nomes.get(f.usuario_id)}` : ""}</span>
-                      </div>
-                      {f.motivo && <p className="mt-0.5 text-[12px] font-medium text-foreground/80">{f.motivo}</p>}
-                      {f.descricao && <p className="mt-0.5 whitespace-pre-line text-[12px] text-muted-foreground">{f.descricao}</p>}
-                      {f.proxima_acao_data && situacao && (
-                        <p className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                          <span>Próxima ação: <strong className="text-foreground">{f.proxima_acao_tipo ?? "Ação"}</strong> em {formatDate(f.proxima_acao_data)}{f.proxima_acao_notas ? ` — ${f.proxima_acao_notas}` : ""}</span>
-                          <span className={`rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${situacao.cls}`}>{situacao.texto}</span>
-                        </p>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-            <div className="mt-4 border-t border-border pt-4">
-              <p className="mb-3 text-[12px] font-semibold text-foreground">Registrar follow-up</p>
-              <NovoFollowupForm propostaId={proposta.id} exigeProximaAcao={STATUS_EM_ACOMPANHAMENTO.has(proposta.status)} />
-            </div>
-          </Bloco>
-
-          {/* 6. Anexos e documentos */}
-          <Bloco id="anexos" titulo="Anexos e documentos" contador={anexosDisponivel ? anexos.length : undefined}>
-            <AnexosProposta propostaId={proposta.id} anexos={anexos} disponivel={anexosDisponivel} />
-          </Bloco>
-
-          {/* 7. Histórico da negociação */}
-          <Bloco id="historico" titulo="Histórico da negociação" contador={eventos.length}>
-            {!historicoDisponivel && (
-              <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-[12px] text-amber-800">
-                O histórico completo (status, etapas, valores, anexos) passa a ser registrado depois da atualização do banco de dados do CRM (arquivo 024). Por enquanto aparecem só os follow-ups.
-              </p>
-            )}
-            {historicoDisponivel && <div className="mb-4"><NovaObservacaoNegociacao propostaId={proposta.id} /></div>}
-            <HistoricoNegociacao eventos={eventos} motivos={motivos.nomes} />
-          </Bloco>
-        </div>
-
-        {/* Coluna lateral */}
-        <aside className="flex min-w-0 flex-col gap-5">
-          <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4">
-            <div>
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Etapa do funil</p>
-              <EtapaDropdown
-                propostaId={proposta.id}
-                numero={proposta.numero_completo}
-                etapaAtualId={etapaAtual?.id ?? null}
-                etapas={etapas}
-                temProximaAcao={temProximaAcaoFutura}
-                motivos={{ perda: motivos.ativos.perda, congelamento: motivos.ativos.congelamento }}
-                encerrada={encerrada}
-              />
-            </div>
-            <div className="border-t border-border pt-4">
-              <div className="mb-2 flex items-center justify-between">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Responsável</p>
-                <TransferirDropdown propostaId={proposta.id} responsavelAtualId={proposta.responsavel_id} vendedores={vendedores.map((v) => ({ id: v.id, nome: v.nome }))} />
-              </div>
-              {responsavelInfo ? (
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#2074B9] text-[11px] font-bold text-white">{getInitials(responsavelInfo.nome)}</div>
-                  <div className="min-w-0">
-                    <p className="truncate text-[13px] font-semibold text-foreground">{responsavelInfo.nome}</p>
-                  </div>
-                </div>
-              ) : <p className="text-[12px] text-muted-foreground">—</p>}
-            </div>
-            <div className="border-t border-border pt-4">
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Representante</p>
-              <RepresentanteProposta propostaId={proposta.id} atualId={proposta.representante_id ?? null} representantes={representantesLista} podeEditar={podeEditarRepresentante} />
-            </div>
-          </div>
-
-          {(propostaPrincipal || alternativas.length > 0) && (
-            <div className="rounded-xl border border-border bg-card p-4">
-              {propostaPrincipal && (
-                <div className="mb-3">
-                  <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Proposta principal</p>
-                  <Link href={`/propostas/${propostaPrincipal.id}`} className="font-mono text-[13px] font-semibold text-[#2074B9] hover:underline">{propostaPrincipal.numero_completo}</Link>
-                </div>
-              )}
-              {alternativas.length > 0 && (
-                <>
-                  <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Alternativas do mesmo negócio</p>
-                  <div className="flex flex-col gap-1.5">
-                    {alternativas.map((a) => (
-                      <Link key={a.id} href={`/propostas/${a.id}`} className="flex items-center justify-between gap-2 rounded-lg border border-border px-2.5 py-1.5 hover:border-[#2074B9]">
-                        <span className="font-mono text-[12px] font-semibold text-[#2074B9]">{a.numero_completo}</span>
-                        <PropostaStatusBadge status={a.status as Proposta["status"]} />
-                      </Link>
-                    ))}
-                  </div>
-                  <p className="mt-2 text-[11px] text-muted-foreground">Contam no valor apresentado; no funil ativo vale só a maior alternativa aberta.</p>
-                </>
-              )}
+              </Aviso>
             </div>
           )}
-
-          <div className="rounded-xl border border-border bg-card p-4">
-            <p className="mb-3 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Organização comercial</p>
-            {estruturaCrm ? (
-              <OrganizacaoPropostaForm
-                propostaId={proposta.id}
-                mercadoAtual={proposta.mercado}
-                paisDestinoAtual={p2.pais_destino ?? null}
-                papelAtual={proposta.papel}
-                propostaPrincipalAtualId={proposta.proposta_principal_id}
-                propostasPrincipais={propostasPrincipais}
-              />
-            ) : (
-              <p className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-800">
-                Mercado, país de destino e alternativas ficam disponíveis depois da atualização do banco de dados do CRM (arquivo 022).
-              </p>
-            )}
-          </div>
-
-          {/* 8. Cliente: resumo compacto */}
-          {clienteInfo && (
-            <div className="rounded-xl border border-border bg-card p-4">
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Cliente</p>
-              <p className="text-[13px] font-semibold text-foreground">{clienteInfo.razao_social}</p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">
-                {[clienteInfo.cnpj ? formatCNPJ(clienteInfo.cnpj) : null, [clienteInfo.cidade, clienteInfo.estado].filter(Boolean).join("/") || null, clienteInfo.pais && clienteInfo.pais !== "Brasil" ? clienteInfo.pais : null].filter(Boolean).join(" · ")}
-              </p>
-              <Link href={`/clientes/${clienteInfo.id}`} className="mt-3 flex h-9 items-center justify-center gap-1.5 rounded-lg border border-border text-[12px] font-medium text-[#2074B9] hover:border-[#2074B9]">
-                Ver cliente completo<ExternalLink className="h-3.5 w-3.5" />
-              </Link>
-            </div>
+          {followups.length === 0 ? (
+            <p className="py-3 text-center text-small text-muted-foreground">Nenhum follow-up registrado ainda</p>
+          ) : (
+            <ul className="flex flex-col divide-y divide-border">
+              {followups.map((f) => {
+                const situacao = situacaoFollowup(f);
+                return (
+                  <li key={f.id} className="py-3 first:pt-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-body font-medium text-foreground">{CANAIS_FOLLOWUP[f.canal] ?? f.canal}</span>
+                      <TemperaturaBadge temperatura={f.temperatura} />
+                      <span className="ml-auto text-caption text-muted-foreground">{formatDate(f.data_contato)}{f.usuario_id && nomes.get(f.usuario_id) ? ` · ${nomes.get(f.usuario_id)}` : ""}</span>
+                    </div>
+                    {f.motivo && <p className="mt-0.5 text-small font-medium text-foreground/80">{f.motivo}</p>}
+                    {f.descricao && <p className="mt-0.5 whitespace-pre-line text-small text-muted-foreground">{f.descricao}</p>}
+                    {f.proxima_acao_data && situacao && (
+                      <p className="mt-1.5 flex flex-wrap items-center gap-2 text-caption text-muted-foreground">
+                        <span>Próxima ação: <strong className="text-foreground">{f.proxima_acao_tipo ?? "Ação"}</strong> em {formatDate(f.proxima_acao_data)}{f.proxima_acao_notas ? ` — ${f.proxima_acao_notas}` : ""}</span>
+                        <Marcador tom={situacao.tom}>{situacao.texto}</Marcador>
+                      </p>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           )}
-
-          <div className="rounded-xl border border-border bg-card p-4">
-            <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Exportar proposta</p>
-            <GerarDocxBtn propostaId={proposta.id} nomeArquivo={nomeArquivo} checklistCompleto={proposta.tipo !== "maquina" || !!checklist?.completo} />
+          <div className="mt-4 border-t border-border pt-4">
+            <p className="mb-3 text-label text-foreground">Registrar follow-up</p>
+            <NovoFollowupForm propostaId={proposta.id} exigeProximaAcao={STATUS_EM_ACOMPANHAMENTO.has(proposta.status)} />
           </div>
+        </Bloco>
+      )}
 
-          {(proposta as { numero_pedido_dez?: string | null }).numero_pedido_dez ? (
-            <div className="rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] p-4">
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-[#16A34A]">Pedido DEZ</p>
-              <div className="flex items-center gap-2">
-                <ClipboardCheck className="h-4 w-4 shrink-0 text-[#16A34A]" />
-                <span className="font-mono text-[14px] font-bold text-[#16A34A]">{(proposta as { numero_pedido_dez?: string | null }).numero_pedido_dez}</span>
-              </div>
-              {(proposta as { valor_pedido_real?: number | null }).valor_pedido_real != null && (
-                <p className="mt-2 font-mono text-[13px] font-bold text-[#1A1A1A]">{formatCurrency((proposta as { valor_pedido_real?: number | null }).valor_pedido_real!)}</p>
-              )}
-              {(proposta as { data_pedido_dez?: string | null }).data_pedido_dez && (
-                <p className="text-[11px] text-[#6B7B8D]">{formatDate((proposta as { data_pedido_dez?: string | null }).data_pedido_dez!)}</p>
-              )}
-            </div>
-          ) : (proposta.status === "vendida" || proposta.status === "em_negociacao" || proposta.status === "enviada") ? (
-            <Link
-              href={`/pedidos/reconciliar?numero=${encodeURIComponent(proposta.numero_completo)}`}
-              className="flex h-10 items-center gap-2 rounded-lg border-[1.5px] border-[#E2E8F0] bg-white px-3.5 text-[12px] font-semibold text-[#2C4F79] transition-colors hover:border-[#2074B9] hover:bg-[#EFF6FF]"
-            >
-              <ClipboardCheck className="h-3.5 w-3.5" />Registrar Pedido DEZ
-            </Link>
-          ) : null}
-        </aside>
-      </div>
+      {abaAtual === "anexos" && (
+        <Bloco id="anexos" titulo="Anexos e documentos" contador={anexosDisponivel ? anexos.length : undefined}>
+          <AnexosProposta propostaId={proposta.id} anexos={anexos} disponivel={anexosDisponivel} />
+        </Bloco>
+      )}
+
+      {abaAtual === "historico" && (
+        <Bloco id="historico" titulo="Histórico da negociação" contador={eventos.length}>
+          {!historicoDisponivel && (
+            <div className="mb-3"><Aviso tipo="alerta">O histórico completo (status, etapas, valores, anexos) passa a ser registrado depois da atualização do banco de dados do CRM (arquivo 024). Por enquanto aparecem só os follow-ups.</Aviso></div>
+          )}
+          {historicoDisponivel && <div className="mb-4"><NovaObservacaoNegociacao propostaId={proposta.id} /></div>}
+          <HistoricoNegociacao eventos={eventos} motivos={motivos.nomes} />
+        </Bloco>
+      )}
     </div>
   );
 }
