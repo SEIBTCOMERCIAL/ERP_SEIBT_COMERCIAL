@@ -12,6 +12,7 @@ import { STATUS_ABERTOS, calcularIndicadores, mercadoDe } from "@/lib/propostas/
 import { carregarMotivos } from "@/lib/propostas/crm-servidor";
 import { gerarLinksAnexos } from "@/lib/propostas/anexos-servidor";
 import { hojeISO } from "@/lib/propostas/alertas";
+import { paraMaiusculas } from "@/lib/texto/maiusculas";
 import type { Cliente, ContatoCliente, MaquinaCliente } from "@/types/database";
 
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
@@ -60,7 +61,10 @@ function Vazio({ texto }: { texto: string }) {
   return <p className="py-4 text-center text-[13px] text-muted-foreground">{texto}</p>;
 }
 
-export default async function DetalheClientePage({ params, searchParams }: { params: { id: string }; searchParams: { aba?: string } }) {
+export default async function DetalheClientePage({ params, searchParams }: { params: { id: string }; searchParams: { aba?: string; de?: string } }) {
+  // Volta para a carteira com a mesma busca, filtros, ordem e página.
+  const voltar = typeof searchParams.de === "string" && /^\?[\w=&%.+-]*$/.test(searchParams.de) ? searchParams.de : "";
+  const manterDe = voltar ? `&de=${encodeURIComponent(voltar)}` : "";
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const supabase = createClient() as any;
   const aba = ABAS.some((a) => a.id === searchParams.aba) ? searchParams.aba! : "visao";
@@ -140,22 +144,24 @@ export default async function DetalheClientePage({ params, searchParams }: { par
   const timelineComProposta: EventoHistorico[] = timeline.map((e) => ({ ...e, descricao: e.proposta ? `[${e.proposta}] ${e.descricao}` : e.descricao }));
 
   const localidade = [cliente.cidade, cliente.estado, cliente.pais].filter(Boolean).join(", ");
-  const abaUrl = (id: string) => (id === "visao" ? `/clientes/${cliente.id}` : `/clientes/${cliente.id}?aba=${id}`);
+  const abaUrl = (id: string) => (id === "visao" ? `/clientes/${cliente.id}${voltar ? `?de=${encodeURIComponent(voltar)}` : ""}` : `/clientes/${cliente.id}?aba=${id}${manterDe}`);
+  const nomeExibicao = paraMaiusculas((cliente.nome_fantasia ?? "").trim() || cliente.razao_social);
+  const abertasLista = propostas.filter((p) => STATUS_ABERTOS.has(p.status));
 
   return (
     <div className="flex flex-col">
       <div className="flex shrink-0 items-center gap-2 border-b border-border bg-card px-4 py-3 text-[12px] text-muted-foreground sm:px-7">
-        <Link href="/clientes" className="text-[#2074B9] hover:underline">Clientes</Link>
+        <Link href={`/clientes${voltar}`} className="text-[#2074B9] hover:underline">Voltar aos clientes</Link>
         <ChevronRight className="h-3 w-3" />
-        <span className="truncate font-medium text-foreground">{cliente.razao_social}</span>
+        <span className="truncate font-medium text-foreground">{nomeExibicao}</span>
       </div>
 
       <header className="flex flex-col gap-3 border-b border-border bg-card px-4 py-4 sm:px-7 lg:flex-row lg:items-center">
         <div className="flex min-w-0 flex-1 items-center gap-4">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#2C4F79] text-[16px] font-extrabold text-white">{getInitials(cliente.razao_social)}</div>
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#2C4F79] text-[16px] font-extrabold text-white">{getInitials(nomeExibicao)}</div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="truncate text-xl font-bold tracking-tight text-foreground">{cliente.razao_social}</h1>
+              <h1 className="break-words text-xl font-bold tracking-tight text-foreground">{nomeExibicao}</h1>
               <StatusClienteBadge status={cliente.status} />
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
@@ -168,12 +174,12 @@ export default async function DetalheClientePage({ params, searchParams }: { par
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href={`/propostas/gerar-numero?cliente_id=${cliente.id}`}>
-            <Button variant="outline" size="sm" className="h-9 gap-1.5 text-[12px]"><Hash className="h-3.5 w-3.5" />Gerar número</Button>
+            <Button size="sm" className="h-9 gap-1.5 bg-[#2C4F79] text-[12px] text-white hover:bg-[#1E3A5F]"><Hash className="h-3.5 w-3.5" />Gerar número para este cliente</Button>
           </Link>
           <Link href={`/propostas/nova?cliente_id=${cliente.id}`}>
             <Button variant="outline" size="sm" className="h-9 gap-1.5 text-[12px]"><Plus className="h-3.5 w-3.5" />Nova proposta</Button>
           </Link>
-          <Button size="sm" className="h-9 gap-1.5 bg-[#2C4F79] text-[12px] hover:bg-[#1E3A5F]"><Edit className="h-3.5 w-3.5" />Editar</Button>
+          <Button variant="outline" size="sm" className="h-9 gap-1.5 text-[12px]"><Edit className="h-3.5 w-3.5" />Editar</Button>
         </div>
       </header>
 
@@ -204,7 +210,28 @@ export default async function DetalheClientePage({ params, searchParams }: { par
         {aba === "visao" && (
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
             <div className="flex min-w-0 flex-col gap-5">
-              <Bloco titulo="Dados cadastrais">
+              <Bloco titulo="Propostas em aberto" contador={abertasLista.length} acao={<Link href={abaUrl("propostas")} className="text-[12px] font-medium text-[#2074B9]">Ver todas ({propostas.length})</Link>}>
+                {!abertasLista.length ? <Vazio texto="Nenhuma proposta em aberto" /> : (
+                  <ul className="flex flex-col divide-y divide-border">
+                    {abertasLista.slice(0, 8).map((p) => (
+                      <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 first:pt-0 last:pb-0">
+                        <Link href={`/propostas/${p.id}`} className="font-mono text-[13px] font-bold text-[#2074B9] hover:underline">{p.numero_completo}</Link>
+                        <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{p.descricao_livre ? paraMaiusculas(p.descricao_livre) : "—"}</span>
+                        <PropostaStatusBadge status={p.status} />
+                        <span className="font-mono text-[12px] text-muted-foreground">{p.valor_total ? formatCurrency(p.valor_total, p.moeda === "USD" ? "USD" : "BRL") : "—"}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Bloco>
+              <Bloco titulo="Histórico comercial" contador={timelineComProposta.length} acao={<Link href={abaUrl("timeline")} className="text-[12px] font-medium text-[#2074B9]">Ver completo</Link>}>
+                {!timelineComProposta.length ? <Vazio texto="Nenhum registro comercial ainda" /> : <HistoricoNegociacao eventos={timelineComProposta.slice(0, 6)} motivos={motivos.nomes} />}
+              </Bloco>
+              <details className="group overflow-hidden rounded-xl border border-border bg-card">
+                <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-[13px] font-semibold text-foreground sm:px-5 [&::-webkit-details-marker]:hidden">
+                  Dados cadastrais<ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden />
+                </summary>
+                <div className="border-t border-border p-4 sm:p-5">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   {([
                     ["Razão social", cliente.razao_social], ["Nome fantasia", cliente.nome_fantasia ?? "—"],
@@ -214,11 +241,12 @@ export default async function DetalheClientePage({ params, searchParams }: { par
                   ] as [string, string][]).map(([label, value]) => (
                     <div key={label} className="flex min-w-0 flex-col gap-1">
                       <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
-                      <p className="break-words text-[13px] font-medium text-foreground">{value}</p>
+                      <p className="break-words text-[13px] font-medium text-foreground">{paraMaiusculas(String(value))}</p>
                     </div>
                   ))}
                 </div>
-              </Bloco>
+                </div>
+              </details>
               <Bloco titulo="Contatos" contador={contatosList.length}>
                 {!contatosList.length ? <Vazio texto="Nenhum contato cadastrado" /> : (
                   <ul className="flex flex-col divide-y divide-border">

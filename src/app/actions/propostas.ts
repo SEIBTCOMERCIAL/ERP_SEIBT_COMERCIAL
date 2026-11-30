@@ -8,6 +8,7 @@ import { z } from "zod";
 import { carregarEtapas, carregarMotivos, inserirPropostaComOrganizacao, resolverRepresentante, usuarioAtual, validarPrincipal } from "@/lib/propostas/crm-servidor";
 import { AVISO_ESTRUTURA_CRM, STATUS_COM_MOTIVO, STATUS_EM_ACOMPANHAMENTO, STATUS_ENCERRADOS, categoriaMotivoDoStatus, faltaEstruturaCrm, negocioDe } from "@/lib/propostas/crm";
 import { etapaInicial, etapaSugeridaPorStatus, tipoEtapaDe } from "@/lib/propostas/funil";
+import { maiusculasNoFormulario } from "@/lib/texto/maiusculas";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type SupabaseAny = any;
@@ -196,6 +197,7 @@ export async function gerarNumeroProposta(
 ): Promise<GerarNumeroState> {
   if (!String(formData.get("cliente_id") ?? "").trim()) return { message: "Selecione o cliente." };
   if (!String(formData.get("descricao_livre") ?? "").trim()) return { message: "Informe o produto ou uma descrição inicial." };
+  maiusculasNoFormulario(formData, ["descricao_livre", "pais_destino"]);
   const resultado = await criarPropostaNucleo(formData);
   if ("id" in resultado) return { sucesso: { id: resultado.id, numero: resultado.numero } };
   return resultado;

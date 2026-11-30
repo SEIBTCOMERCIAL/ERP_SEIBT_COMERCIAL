@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import { CheckCircle2, Copy, Hash, Loader2 } from "lucide-react";
 import { gerarNumeroProposta, type GerarNumeroState } from "@/app/actions/propostas";
 import { TIPOS_PROPOSTA } from "@/lib/propostas/crm";
+import { SeletorCliente } from "@/components/clientes/SeletorCliente";
+import { propsMaiusculas } from "@/components/ui/maiusculas";
+import type { ClienteOpcao } from "@/app/actions/clientes-busca";
 import { OrganizacaoComercialCampos, ORGANIZACAO_PADRAO, validarOrganizacao, type OrganizacaoComercialValor } from "./OrganizacaoComercialCampos";
-
-interface ClienteOpcao { id: string; razao_social: string; cnpj: string | null; cidade: string | null; estado: string | null }
 
 const campo = "h-10 w-full rounded-lg border border-border bg-background px-3 text-[13px] text-foreground outline-none focus:border-[#2074B9]";
 const rotulo = "flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground";
@@ -29,34 +30,20 @@ function Enviar() {
 }
 
 export function GerarNumeroForm({
-  clientes, propostasPrincipais, representantes, clientePreSelecionado,
+  recentes, clienteInicial, propostasPrincipais, representantes,
 }: {
-  clientes: ClienteOpcao[];
+  recentes: ClienteOpcao[];
+  clienteInicial: ClienteOpcao | null;
   propostasPrincipais: Array<{ id: string; numero_completo: string; cliente_id: string | null }>;
   representantes: Array<{ id: string; nome: string }>;
-  clientePreSelecionado: string | null;
 }) {
   const [estado, action] = useFormState<GerarNumeroState, FormData>(gerarNumeroProposta, {});
-  const [busca, setBusca] = useState("");
-  const [clienteId, setClienteId] = useState(clientePreSelecionado ?? "");
+  const [clienteId, setClienteId] = useState(clienteInicial?.id ?? "");
   const [organizacao, setOrganizacao] = useState<OrganizacaoComercialValor>(ORGANIZACAO_PADRAO);
   const [erroLocal, setErroLocal] = useState<string | null>(null);
   const [copiado, setCopiado] = useState(false);
   const [rodada, setRodada] = useState(0);
 
-  const filtrados = useMemo(() => {
-    const termo = busca.trim().toLocaleLowerCase("pt-BR");
-    const digitos = busca.replace(/\D/g, "");
-    const lista = termo
-      ? clientes.filter((c) =>
-          c.razao_social.toLocaleLowerCase("pt-BR").includes(termo) ||
-          (digitos.length >= 3 && (c.cnpj ?? "").replace(/\D/g, "").includes(digitos)) ||
-          (c.cidade ?? "").toLocaleLowerCase("pt-BR").includes(termo))
-      : clientes;
-    const selecionado = clientes.find((c) => c.id === clienteId);
-    const cortada = lista.slice(0, 100);
-    return selecionado && !cortada.some((c) => c.id === selecionado.id) ? [selecionado, ...cortada] : cortada;
-  }, [busca, clientes, clienteId]);
 
   if (estado.sucesso) {
     const { id, numero } = estado.sucesso;
@@ -109,14 +96,10 @@ export function GerarNumeroForm({
 
       <div className="flex flex-col gap-2">
         <span className={rotulo}>Cliente *</span>
-        <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nome, CNPJ ou cidade..." className={campo} />
-        <select value={clienteId} onChange={(e) => { setClienteId(e.target.value); setOrganizacao((o) => ({ ...o, proposta_principal_id: "" })); }} size={Math.min(6, Math.max(2, filtrados.length + 1))} className="w-full rounded-lg border border-border bg-background p-1 text-[13px] outline-none focus:border-[#2074B9]">
-          <option value="" disabled>{filtrados.length ? "Escolha o cliente" : "Nenhum cliente encontrado"}</option>
-          {filtrados.map((c) => (
-            <option key={c.id} value={c.id}>{c.razao_social}{c.cidade ? ` · ${c.cidade}${c.estado ? `/${c.estado}` : ""}` : ""}</option>
-          ))}
-        </select>
-        {clientes.length > 100 && !busca && <p className="text-[11px] text-muted-foreground">Mostrando os primeiros 100 de {clientes.length} clientes — use a busca para achar os demais.</p>}
+        <SeletorCliente recentes={recentes} inicial={clienteInicial} aoSelecionar={(c) => {
+          // Trocar o cliente mantém os demais campos; só a proposta principal (que é do cliente anterior) é desfeita.
+          setClienteId(c?.id ?? ""); setOrganizacao((o) => ({ ...o, proposta_principal_id: "" }));
+        }} />
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -146,7 +129,7 @@ export function GerarNumeroForm({
       </div>
 
       <label className={rotulo}>Produto ou descrição inicial *
-        <textarea name="descricao_livre" required rows={3} placeholder="Ex.: Moinho MGHS 1200 A2 com painel 380V" className="rounded-lg border border-border bg-background p-3 text-[13px] font-normal normal-case tracking-normal text-foreground outline-none focus:border-[#2074B9]" />
+        <textarea {...propsMaiusculas} name="descricao_livre" required rows={3} placeholder="EX.: MOINHO MGHS 1200 A2 COM PAINEL 380V" className="rounded-lg border border-border bg-background p-3 text-[13px] font-normal normal-case tracking-normal text-foreground outline-none focus:border-[#2074B9]" />
       </label>
 
       <div className="flex justify-end"><Enviar /></div>

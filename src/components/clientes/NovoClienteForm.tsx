@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { propsMaiusculas } from "@/components/ui/maiusculas";
 
 const ESTADOS_BR = [
   "AC","AL","AM","AP","BA","CE","DF","ES","GO","MA","MG","MS","MT",
@@ -99,14 +100,14 @@ export function NovoClienteForm({ vendedores, representantes }: Props) {
             <Label htmlFor="razao_social" className="text-[12px] font-semibold">
               Razão Social <span className="text-red-500">*</span>
             </Label>
-            <Input id="razao_social" name="razao_social" placeholder="Nome completo da empresa" className="h-9 text-sm" />
+            <Input {...propsMaiusculas} id="razao_social" name="razao_social" placeholder="NOME COMPLETO DA EMPRESA" className="h-9 text-sm" />
             <FieldError errors={state.errors?.razao_social} />
           </div>
 
           <Row>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="nome_fantasia" className="text-[12px] font-semibold">Nome Fantasia</Label>
-              <Input id="nome_fantasia" name="nome_fantasia" placeholder="Nome fantasia" className="h-9 text-sm" />
+              <Input {...propsMaiusculas} id="nome_fantasia" name="nome_fantasia" placeholder="NOME FANTASIA" className="h-9 text-sm" />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="cnpj" className="text-[12px] font-semibold">CNPJ</Label>
@@ -161,7 +162,7 @@ export function NovoClienteForm({ vendedores, representantes }: Props) {
           <Row>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="pais" className="text-[12px] font-semibold">País</Label>
-              <Input id="pais" name="pais" defaultValue="Brasil" className="h-9 text-sm" />
+              <Input {...propsMaiusculas} id="pais" name="pais" defaultValue="BRASIL" className="h-9 text-sm" />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="estado" className="text-[12px] font-semibold">Estado (UF)</Label>
@@ -176,11 +177,11 @@ export function NovoClienteForm({ vendedores, representantes }: Props) {
           <Row>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="cidade" className="text-[12px] font-semibold">Cidade</Label>
-              <Input id="cidade" name="cidade" placeholder="Cidade" className="h-9 text-sm" />
+              <Input {...propsMaiusculas} id="cidade" name="cidade" placeholder="CIDADE" className="h-9 text-sm" />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="endereco" className="text-[12px] font-semibold">Endereço</Label>
-              <Input id="endereco" name="endereco" placeholder="Rua, número, bairro" className="h-9 text-sm" />
+              <Input {...propsMaiusculas} id="endereco" name="endereco" placeholder="RUA, NÚMERO, BAIRRO" className="h-9 text-sm" />
             </div>
           </Row>
         </SectionCard>
@@ -195,11 +196,11 @@ export function NovoClienteForm({ vendedores, representantes }: Props) {
           <Row>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="contato_nome" className="text-[12px] font-semibold">Nome</Label>
-              <Input id="contato_nome" name="contato_nome" placeholder="Nome completo" className="h-9 text-sm" />
+              <Input {...propsMaiusculas} id="contato_nome" name="contato_nome" placeholder="NOME COMPLETO" className="h-9 text-sm" />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="contato_cargo" className="text-[12px] font-semibold">Cargo</Label>
-              <Input id="contato_cargo" name="contato_cargo" placeholder="Ex: Gerente de Compras" className="h-9 text-sm" />
+              <Input {...propsMaiusculas} id="contato_cargo" name="contato_cargo" placeholder="EX.: GERENTE DE COMPRAS" className="h-9 text-sm" />
             </div>
           </Row>
           <Row>

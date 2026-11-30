@@ -1,293 +1,133 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle, Building2, CalendarClock, ChevronLeft, ChevronRight, FileText, LayoutGrid, MapPin, Plus, Rows3, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { formatCNPJ, formatCurrency, formatDate, getInitials } from "@/lib/utils";
-import { StatusClienteBadge, SegmentoBadge, ClassBadge } from "@/components/ui/status-badge";
-import { Button } from "@/components/ui/button";
-import { STATUS_ABERTOS, calcularIndicadores } from "@/lib/propostas/crm";
-import {
-  calcularAlertas, emPartes, montarAcompanhamentos, ultimaMovimentacao,
-  type Alertas, type FollowupResumo,
-} from "@/lib/propostas/alertas";
+import { listarCarteira } from "@/lib/clientes/carteira";
+import { lerFiltros, localizacao, montarQuery, rotuloDocumento } from "@/lib/clientes/filtros";
+import { paraMaiusculas, semAcento } from "@/lib/texto/maiusculas";
+import { CarteiraFiltros, MemoriaRolagem, TamanhoPagina } from "@/components/clientes/CarteiraFiltros";
+import { Aviso } from "@/components/ui/aviso";
+import { EstadoVazio } from "@/components/ui/estado-vazio";
+import { Marcador, type TomMarcador } from "@/components/ui/marcador";
+import { botaoPrimario, botaoSecundario } from "@/components/ui/estilos";
+import { cabecalhoTabela } from "@/components/ui/tabela-base";
 
 export const metadata: Metadata = { title: "Clientes" };
 
-interface SearchParams {
-  q?: string;
-  status?: string;
-  segmento?: string;
-  porte?: string;
-  pais?: string;
-  estado?: string;
-  cidade?: string;
-  ordem?: string;
-  modo?: string;
-  pagina?: string;
+const SITUACAO: Record<string, { rotulo: string; tom: TomMarcador }> = {
+  ativo: { rotulo: "Ativo", tom: "positivo" }, prospect: { rotulo: "Prospect", tom: "atencao" }, inativo: { rotulo: "Inativo", tom: "neutro" },
+};
+
+function hojeSaoPaulo() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 }
 
-const POR_PAGINA = 24;
-const ORDENS: Record<string, { rotulo: string; coluna: string; asc: boolean }> = {
-  nome: { rotulo: "Nome (A–Z)", coluna: "razao_social", asc: true },
-  nome_desc: { rotulo: "Nome (Z–A)", coluna: "razao_social", asc: false },
-  recentes: { rotulo: "Atualizados recentemente", coluna: "atualizado_em", asc: false },
-  novos: { rotulo: "Cadastrados recentemente", coluna: "criado_em", asc: false },
-  cidade: { rotulo: "Cidade", coluna: "cidade", asc: true },
-  pais: { rotulo: "País", coluna: "pais", asc: true },
-};
+function ultimoContato(data: string | null, hoje: string): string {
+  if (!data) return "Sem registro";
+  const dias = Math.round((Date.parse(`${hoje}T00:00:00Z`) - Date.parse(`${data.slice(0, 10)}T00:00:00Z`)) / 86_400_000);
+  if (dias <= 0) return "Hoje";
+  if (dias === 1) return "Ontem";
+  if (dias < 60) return `Há ${dias} dias`;
+  return data.slice(0, 10).split("-").reverse().join("/");
+}
 
-type ClienteLinha = {
-  id: string; razao_social: string; nome_fantasia: string | null; cnpj: string | null; segmento: string; porte: string;
-  status: string; estado: string | null; cidade: string | null; pais: string | null; responsavel_id: string | null; atualizado_em: string;
-};
+/** Lista única, em maiúsculas e sem duplicar grafias diferentes do mesmo valor. */
+function opcoes(valores: Array<string | null>): string[] {
+  const mapa = new Map<string, string>();
+  for (const v of valores) if (v && v.trim()) { const m = paraMaiusculas(v.trim()); mapa.set(semAcento(m), m); }
+  return Array.from(mapa.values()).sort((a, b) => a.localeCompare(b, "pt-BR"));
+}
 
-type PropostaMini = {
-  id: string; cliente_id: string; tipo: string; status: string; valor_total: number | null; moeda: string;
-  atualizado_em: string; validade_proposta: string | null; papel?: "principal" | "complementar" | null; proposta_principal_id?: string | null; retomada_prevista?: string | null;
-};
-
-type Metricas = {
-  total: number; abertas: number; ganhas: number; perdidas: number; complementares: number;
-  valorApresentado: number; valorApresentadoUsd: number; funil: number; funilUsd: number;
-  ultimaMov: string | null; alertas: { atrasado: number; semAcao: number; parado: number; vencendo: number };
-};
-
-const avatarCores = ["bg-[#2C4F79]", "bg-[#2074B9]", "bg-[#7C3AED]", "bg-[#16A34A]", "bg-[#D97706]", "bg-[#DC2626]"];
-const selectCls = "h-9 w-full min-w-0 rounded-lg border border-border bg-background px-2.5 text-[12px] text-foreground outline-none focus:border-[#2074B9]";
-
-/** Remove caracteres que quebrariam o filtro de busca do banco. */
-const limparBusca = (v: string) => v.replace(/[,()%*\\]/g, " ").trim();
-
-export default async function ClientesPage({ searchParams }: { searchParams: SearchParams }) {
+export default async function ClientesPage({ searchParams }: { searchParams: Record<string, string | string[] | undefined> }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const supabase = createClient() as any;
+  const filtros = lerFiltros(searchParams);
+  const query = montarQuery(filtros);
 
-  const ordem = ORDENS[searchParams.ordem ?? ""] ?? ORDENS.nome;
-  const modo = searchParams.modo === "cards" ? "cards" : "tabela";
-  const pagina = Math.max(1, parseInt(searchParams.pagina ?? "1", 10) || 1);
-
-  // Indicadores gerais (todos os clientes cadastrados).
-  const contar = (filtro?: (q: any) => any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
-    let q = supabase.from("clientes").select("*", { count: "exact", head: true }).is("deleted_at", null);
-    if (filtro) q = filtro(q);
-    return q;
-  };
-  const [{ count: total }, { count: ativos }, { count: prospects }, { count: inativos }, { count: exterior }] = await Promise.all([
-    contar(),
-    contar((q) => q.eq("status", "ativo")),
-    contar((q) => q.eq("status", "prospect")),
-    contar((q) => q.eq("status", "inativo")),
-    contar((q) => q.neq("pais", "Brasil")),
+  const { data: { user } } = await supabase.auth.getUser();
+  const [resposta, { count: acessiveis }, { data: locais }, { data: usuarios }, { data: reps }, { data: eu }] = await Promise.all([
+    listarCarteira(supabase, filtros),
+    supabase.from("clientes").select("id", { count: "exact", head: true }).is("deleted_at", null),
+    supabase.from("clientes").select("estado, pais").is("deleted_at", null).limit(10000),
+    supabase.from("usuarios").select("id, nome").eq("ativo", true).neq("perfil", "representante").order("nome"),
+    supabase.from("representantes").select("id, nome").eq("ativo", true).order("nome"),
+    user ? supabase.from("usuarios").select("perfil").eq("id", user.id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
+  const podeCadastrar = eu?.perfil === "admin" || eu?.perfil === "vendedor_interno";
+  const estados = opcoes((locais ?? []).map((l: { estado: string | null }) => l.estado));
+  const paises = opcoes((locais ?? []).map((l: { pais: string | null }) => l.pais));
+  const nomeUsuario = new Map<string, string>((usuarios ?? []).map((u: { id: string; nome: string }) => [u.id, u.nome]));
+  const nomeRep = new Map<string, string>((reps ?? []).map((r: { id: string; nome: string }) => [r.id, r.nome]));
+  const hoje = hojeSaoPaulo();
 
-  // Lista com filtros combináveis, ordenação e paginação no banco.
-  let consulta = supabase
-    .from("clientes")
-    .select("id, razao_social, nome_fantasia, cnpj, segmento, porte, status, estado, cidade, pais, responsavel_id, atualizado_em", { count: "exact" })
-    .is("deleted_at", null);
-
-  const termo = limparBusca(searchParams.q ?? "");
-  if (termo) {
-    const digitos = termo.replace(/\D/g, "");
-    const condicoes = [`razao_social.ilike.%${termo}%`, `nome_fantasia.ilike.%${termo}%`, `cnpj.ilike.%${termo}%`, `cidade.ilike.%${termo}%`, `estado.ilike.%${termo}%`, `pais.ilike.%${termo}%`];
-    if (digitos.length >= 3 && digitos !== termo) condicoes.push(`cnpj.ilike.%${digitos}%`);
-    consulta = consulta.or(condicoes.join(","));
-  }
-  if (searchParams.status) consulta = consulta.eq("status", searchParams.status);
-  if (searchParams.segmento) consulta = consulta.eq("segmento", searchParams.segmento);
-  if (searchParams.porte) consulta = consulta.eq("porte", searchParams.porte);
-  if (searchParams.pais) consulta = consulta.eq("pais", searchParams.pais);
-  if (searchParams.estado) consulta = consulta.ilike("estado", limparBusca(searchParams.estado));
-  if (searchParams.cidade) consulta = consulta.ilike("cidade", `%${limparBusca(searchParams.cidade)}%`);
-  consulta = consulta.order(ordem.coluna, { ascending: ordem.asc, nullsFirst: false }).order("razao_social").range((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA - 1);
-
-  const [{ data: clientesRaw, count: totalFiltrado }, { data: paisesRaw }, { data: estadosRaw }] = await Promise.all([
-    consulta,
-    supabase.from("clientes").select("pais").is("deleted_at", null).not("pais", "is", null).limit(5000),
-    supabase.from("clientes").select("estado").is("deleted_at", null).not("estado", "is", null).limit(5000),
-  ]);
-  const clientes = (clientesRaw ?? []) as ClienteLinha[];
-  const paises = Array.from(new Set(((paisesRaw ?? []) as Array<{ pais: string }>).map((p) => p.pais).filter(Boolean))).sort((a, b) => a.localeCompare(b, "pt-BR"));
-  const estados = Array.from(new Set(((estadosRaw ?? []) as Array<{ estado: string }>).map((e) => e.estado).filter(Boolean))).sort();
-  const totalPaginas = Math.max(1, Math.ceil((totalFiltrado ?? 0) / POR_PAGINA));
-
-  // Propostas, follow-ups e prazos só dos clientes desta página.
-  const ids = clientes.map((c) => c.id);
-  const responsavelIds = Array.from(new Set(clientes.map((c) => c.responsavel_id).filter((id): id is string => !!id)));
-  const camposProposta = "id, cliente_id, tipo, status, valor_total, moeda, atualizado_em, validade_proposta";
-  const consultaPropostas = (campos: string) =>
-    supabase.from("propostas").select(campos).in("cliente_id", ids).is("deleted_at", null).limit(2000);
-  const [propostasBase, responsaveisResult, prazosResult] = await Promise.all([
-    ids.length ? consultaPropostas(`${camposProposta}, papel, proposta_principal_id, retomada_prevista`) : Promise.resolve({ data: [], error: null }),
-    responsavelIds.length ? supabase.from("usuarios").select("id, nome").in("id", responsavelIds) : Promise.resolve({ data: [] }),
-    supabase.from("configuracoes_inatividade_proposta").select("tipo, dias_alerta"),
-  ]);
-  const propostasResult = propostasBase.error ? await consultaPropostas(camposProposta) : propostasBase;
-  const propostas = (propostasResult.data ?? []) as PropostaMini[];
-  const followupsPartes = await Promise.all(
-    emPartes(propostas.map((p) => p.id)).map((lote) =>
-      supabase.from("followups").select("proposta_id, data_contato, proxima_acao_data, proxima_acao_tipo, proxima_acao_notas, criado_em").in("proposta_id", lote))
-  );
-  const followups = (followupsPartes.flatMap((r: { data: FollowupResumo[] | null }) => r.data ?? []) as FollowupResumo[])
-    .sort((a, b) => b.data_contato.localeCompare(a.data_contato) || b.criado_em.localeCompare(a.criado_em));
-  const acompanhamentos = montarAcompanhamentos(followups);
-  const prazos = new Map<string, number>(((prazosResult.error ? [] : prazosResult.data ?? []) as Array<{ tipo: string; dias_alerta: number }>).map((p) => [p.tipo, p.dias_alerta]));
-  const responsaveis = new Map<string, string>(((responsaveisResult.data ?? []) as Array<{ id: string; nome: string }>).map((u) => [u.id, u.nome]));
-
-  const metricas = new Map<string, Metricas>();
-  for (const id of ids) {
-    const doCliente = propostas.filter((p) => p.cliente_id === id);
-    const reais = calcularIndicadores(doCliente.filter((p) => p.moeda !== "USD"));
-    const dolar = calcularIndicadores(doCliente.filter((p) => p.moeda === "USD"));
-    const alertas = doCliente.map((p): Alertas => calcularAlertas(p, acompanhamentos.get(p.id), prazos));
-    const movimentos = doCliente.map((p) => ultimaMovimentacao(p, acompanhamentos.get(p.id)));
-    metricas.set(id, {
-      total: doCliente.length,
-      abertas: doCliente.filter((p) => STATUS_ABERTOS.has(p.status)).length,
-      ganhas: doCliente.filter((p) => p.status === "vendida").length,
-      perdidas: doCliente.filter((p) => ["perdida", "desistencia", "cancelada"].includes(p.status)).length,
-      complementares: doCliente.filter((p) => p.papel === "complementar").length,
-      valorApresentado: reais.valorApresentado, valorApresentadoUsd: dolar.valorApresentado,
-      funil: reais.funilAtivo, funilUsd: dolar.funilAtivo,
-      ultimaMov: movimentos.length ? movimentos.sort((a, b) => b.localeCompare(a))[0] : null,
-      alertas: {
-        atrasado: alertas.filter((a) => a.atrasado).length, semAcao: alertas.filter((a) => a.semAcao).length,
-        parado: alertas.filter((a) => a.parado).length, vencendo: alertas.filter((a) => a.vencendo).length,
-      },
-    });
-  }
-
-  const href = (extra: Record<string, string | undefined>) => {
-    const params = new URLSearchParams();
-    const atuais: Record<string, string | undefined> = { ...searchParams, ...extra };
-    for (const [k, v] of Object.entries(atuais)) if (v) params.set(k, v);
-    return params.toString() ? `/clientes?${params}` : "/clientes";
-  };
-  const temFiltro = Boolean(searchParams.q || searchParams.status || searchParams.segmento || searchParams.porte || searchParams.pais || searchParams.estado || searchParams.cidade);
-  const filtroFisico = { ...searchParams, pagina: undefined };
+  const total = resposta.ok ? resposta.total : 0;
+  const paginas = resposta.ok ? Math.max(1, Math.ceil(total / resposta.tamanho)) : 1;
+  const inicio = resposta.ok && total ? (resposta.pagina - 1) * resposta.tamanho + 1 : 0;
+  const fim = resposta.ok ? Math.min(resposta.pagina * resposta.tamanho, total) : 0;
+  const linkPagina = (p: number) => `/clientes${montarQuery({ ...filtros, pagina: p })}`;
+  const de = encodeURIComponent(query);
 
   return (
-    <div className="flex flex-col gap-5 p-4 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-foreground">Clientes</h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">{total ?? 0} cadastrados{(exterior ?? 0) > 0 ? ` · ${exterior} no exterior` : ""}</p>
-        </div>
-        <Link href="/clientes/novo" className="max-sm:w-full">
-          <Button className="h-9 w-full gap-1.5 bg-[#2C4F79] text-sm text-white hover:bg-[#1E3A5F]"><Plus className="h-4 w-4" />Novo cliente</Button>
-        </Link>
-      </div>
+    <div className="flex min-w-0 flex-col gap-4 px-4 py-5 sm:px-6">
+      <MemoriaRolagem chave={query} />
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+          Clientes <span className="ml-1 text-small font-normal text-muted-foreground">{acessiveis ?? 0} cadastros</span>
+        </h1>
+        {podeCadastrar && <Link href="/clientes/novo" className={botaoPrimario}><Plus className="h-4 w-4" aria-hidden />Novo cliente</Link>}
+      </header>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {[
-          { label: "Total", value: total ?? 0, sub: "cadastrados" },
-          { label: "Ativos", value: ativos ?? 0, sub: "com proposta recente", color: "text-[#16A34A]" },
-          { label: "Prospects", value: prospects ?? 0, sub: "em prospecção", color: "text-[#D97706]" },
-          { label: "Inativos", value: inativos ?? 0, sub: "+24 meses sem pedido", color: "text-[#6B7B8D]" },
-        ].map((kpi) => (
-          <div key={kpi.label} className="rounded-xl border border-border bg-card p-4">
-            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{kpi.label}</p>
-            <p className={`text-2xl font-bold tracking-tight ${kpi.color ?? "text-foreground"}`}>{kpi.value}</p>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">{kpi.sub}</p>
-          </div>
-        ))}
-      </div>
+      <CarteiraFiltros filtros={filtros} estados={estados} paises={paises} responsaveis={(usuarios ?? []) as Array<{ id: string; nome: string }>}
+        representantes={(reps ?? []) as Array<{ id: string; nome: string }>} indicadoresDisponiveis={resposta.ok ? resposta.indicadoresDisponiveis : true} />
 
-      <form method="get" className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-card p-3 sm:grid-cols-3 lg:grid-cols-6">
-        {searchParams.modo && <input type="hidden" name="modo" value={searchParams.modo} />}
-        <div className="relative col-span-2 sm:col-span-3 lg:col-span-3">
-          <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <input name="q" defaultValue={searchParams.q} placeholder="Razão social, fantasia, CNPJ/CPF, cidade, estado ou país..." className="h-9 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-[12px] outline-none focus:border-[#2074B9]" />
-        </div>
-        <select name="pais" aria-label="País" defaultValue={searchParams.pais ?? ""} className={selectCls}>
-          <option value="">Todos os países</option>
-          {paises.map((p) => <option key={p} value={p}>{p}</option>)}
-        </select>
-        <select name="estado" aria-label="Estado" defaultValue={searchParams.estado ?? ""} className={selectCls}>
-          <option value="">Todos os estados</option>
-          {estados.map((e) => <option key={e} value={e}>{e}</option>)}
-        </select>
-        <input name="cidade" defaultValue={searchParams.cidade} placeholder="Cidade" className="h-9 w-full min-w-0 rounded-lg border border-border bg-background px-2.5 text-[12px] outline-none focus:border-[#2074B9]" />
-        <select name="status" aria-label="Status" defaultValue={searchParams.status ?? ""} className={selectCls}>
-          <option value="">Todos os status</option>
-          <option value="prospect">Prospect</option>
-          <option value="ativo">Ativo</option>
-          <option value="inativo">Inativo</option>
-        </select>
-        <select name="segmento" aria-label="Segmento" defaultValue={searchParams.segmento ?? ""} className={selectCls}>
-          <option value="">Todos os segmentos</option>
-          <option value="transformador">Transformador</option>
-          <option value="reciclador">Reciclador</option>
-          <option value="industria">Indústria</option>
-          <option value="outro">Outro</option>
-        </select>
-        <select name="porte" aria-label="Porte" defaultValue={searchParams.porte ?? ""} className={selectCls}>
-          <option value="">Todos os portes</option>
-          <option value="grande">Grande (A)</option>
-          <option value="medio">Médio (B)</option>
-          <option value="pequeno">Pequeno (C)</option>
-        </select>
-        <select name="ordem" aria-label="Ordenar por" defaultValue={searchParams.ordem ?? "nome"} className={selectCls}>
-          {Object.entries(ORDENS).map(([k, o]) => <option key={k} value={k}>Ordenar: {o.rotulo}</option>)}
-        </select>
-        <div className="col-span-2 flex gap-2 sm:col-span-1">
-          <button type="submit" className="h-9 flex-1 rounded-lg bg-[#2C4F79] px-4 text-[12px] font-medium text-white hover:bg-[#1E3A5F]">Filtrar</button>
-          {(temFiltro || searchParams.ordem) && <Link href={modo === "cards" ? "/clientes?modo=cards" : "/clientes"} className="flex h-9 items-center rounded-lg border border-border px-3 text-[12px] text-muted-foreground hover:text-foreground">Limpar</Link>}
-        </div>
-      </form>
-
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[12px] text-muted-foreground">
-          {totalFiltrado ?? 0} {(totalFiltrado ?? 0) === 1 ? "cliente encontrado" : "clientes encontrados"}{totalPaginas > 1 ? ` · página ${pagina} de ${totalPaginas}` : ""}
-        </p>
-        <div className="flex overflow-hidden rounded-lg border border-border">
-          <Link href={href({ ...filtroFisico, modo: undefined })} className={`flex h-8 items-center gap-1.5 border-r border-border px-3 text-[12px] font-medium ${modo === "tabela" ? "bg-[#2C4F79] text-white" : "bg-card text-muted-foreground hover:bg-muted"}`}><Rows3 className="h-3.5 w-3.5" />Tabela</Link>
-          <Link href={href({ ...filtroFisico, modo: "cards" })} className={`flex h-8 items-center gap-1.5 px-3 text-[12px] font-medium ${modo === "cards" ? "bg-[#2C4F79] text-white" : "bg-card text-muted-foreground hover:bg-muted"}`}><LayoutGrid className="h-3.5 w-3.5" />Cards</Link>
-        </div>
-      </div>
-
-      {!clientes.length ? (
-        <div className="rounded-xl border border-border bg-card px-4 py-16 text-center text-sm text-muted-foreground">
-          <Building2 className="mx-auto mb-3 h-8 w-8 opacity-20" />
-          Nenhum cliente encontrado
-        </div>
-      ) : (
+      {!resposta.ok ? <Aviso>{resposta.erro}</Aviso> : (
         <>
-          {modo === "tabela" && (
-            <div className="hidden overflow-x-auto rounded-xl border border-border bg-card md:block">
-              <table className="w-full min-w-[1100px] border-collapse">
+          <p className="text-small text-muted-foreground" aria-live="polite">
+            {total ? `Exibindo ${inicio}–${fim} de ${total} ${total === 1 ? "cliente" : "clientes"}` : "Nenhum cliente encontrado"}
+          </p>
+
+          {resposta.itens.length === 0 ? (
+            <EstadoVazio icone={Users} titulo="Nenhum cliente com estes filtros" texto="Revise a busca ou limpe os filtros para ver toda a carteira." />
+          ) : (
+            <div className="overflow-x-auto rounded-xl border border-border bg-card">
+              <table className="w-full min-w-[900px] text-body" aria-label="Clientes encontrados">
                 <thead>
-                  <tr className="bg-muted/40">
-                    {["Cliente", "Local", "Responsável", "Propostas", "Em aberto", "Ganhas / perdidas", "Valor apresentado", "Última movimentação", "Alertas", ""].map((h) => (
-                      <th key={h} className="whitespace-nowrap border-b border-border px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{h}</th>
-                    ))}
+                  <tr>
+                    <th scope="col" className={`${cabecalhoTabela} pl-4`}>Empresa / identificação</th>
+                    <th scope="col" className={cabecalhoTabela}>Localização</th>
+                    <th scope="col" className={cabecalhoTabela}>Responsável</th>
+                    <th scope="col" className={`${cabecalhoTabela} text-right`}>Propostas abertas</th>
+                    <th scope="col" className={cabecalhoTabela}>Último contato</th>
+                    <th scope="col" className={cabecalhoTabela}>Situação</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {clientes.map((c, i) => {
-                    const m = metricas.get(c.id)!;
+                  {resposta.itens.map((c) => {
+                    const nome = paraMaiusculas(c.nome);
+                    const razao = paraMaiusculas(c.razao_social ?? "");
+                    const doc = rotuloDocumento(c.cnpj, c.pais);
+                    const sit = SITUACAO[c.status] ?? { rotulo: c.status, tom: "neutro" as TomMarcador };
+                    const responsavel = (c.responsavel_id && nomeUsuario.get(c.responsavel_id)) || null;
+                    const representante = (c.representante_id && nomeRep.get(c.representante_id)) || null;
                     return (
-                      <tr key={c.id} className="border-b border-border last:border-0 hover:bg-muted/30">
-                        <td className="px-3 py-3">
-                          <Link href={`/clientes/${c.id}`} className="flex items-center gap-3">
-                            <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${avatarCores[i % avatarCores.length]} text-[11px] font-bold text-white`}>{getInitials(c.razao_social)}</div>
-                            <div className="min-w-0">
-                              <p className="max-w-[240px] truncate text-[13px] font-semibold text-foreground">{c.razao_social}</p>
-                              <p className="font-mono text-[11px] text-muted-foreground">{c.cnpj ? formatCNPJ(c.cnpj) : "—"}</p>
-                            </div>
-                          </Link>
+                      <tr key={c.id} className="border-t border-border/70 align-top hover:bg-muted/40">
+                        <td className="max-w-[24rem] py-3 pl-4 pr-3">
+                          <Link href={`/clientes/${c.id}?de=${de}`} data-cliente className="block break-words font-medium text-foreground hover:text-seibt-blue hover:underline">{nome}</Link>
+                          <span className="mt-0.5 block text-caption text-muted-foreground">
+                            {[doc, razao && razao !== nome ? razao : null].filter(Boolean).join(" · ") || "Sem documento"}
+                          </span>
                         </td>
-                        <td className="px-3 py-3 text-[12px] text-muted-foreground">{[c.cidade, c.estado].filter(Boolean).join(" · ") || "—"}{c.pais && c.pais !== "Brasil" ? <span className="block text-[11px]">{c.pais}</span> : null}</td>
-                        <td className="px-3 py-3 text-[12px] text-foreground">{c.responsavel_id ? responsaveis.get(c.responsavel_id) ?? "—" : "—"}</td>
-                        <td className="px-3 py-3 text-[12px]">{m.total}{m.complementares > 0 && <span className="block text-[10px] text-purple-700">{m.complementares} complementar{m.complementares > 1 ? "es" : ""}</span>}</td>
-                        <td className="px-3 py-3 text-[12px] font-semibold">{m.abertas}</td>
-                        <td className="px-3 py-3 text-[12px]"><span className="text-green-700">{m.ganhas}</span> / <span className="text-red-700">{m.perdidas}</span></td>
-                        <td className="px-3 py-3 font-mono text-[12px]">{formatCurrency(m.valorApresentado)}{m.valorApresentadoUsd > 0 ? <span className="block text-[11px]">+ {formatCurrency(m.valorApresentadoUsd, "USD")}</span> : null}</td>
-                        <td className="px-3 py-3 text-[12px] text-muted-foreground">{m.ultimaMov ? formatDate(m.ultimaMov) : "—"}</td>
-                        <td className="px-3 py-3"><AlertasCliente alertas={m.alertas} /></td>
-                        <td className="px-3 py-3">
-                          <Link href={`/propostas/gerar-numero?cliente_id=${c.id}`} title="Gerar número de proposta" className="flex h-7 w-7 items-center justify-center rounded-lg border border-border hover:bg-muted/40"><FileText className="h-3.5 w-3.5 text-muted-foreground" /></Link>
+                        <td className="px-3 py-3 text-small text-foreground">{paraMaiusculas(localizacao(c))}</td>
+                        <td className="px-3 py-3 text-small">
+                          <span className="block text-foreground">{responsavel ?? <span className="text-muted-foreground">Sem responsável</span>}</span>
+                          {representante && <span className="block text-caption text-muted-foreground">Rep.: {representante}</span>}
                         </td>
+                        <td className="px-3 py-3 text-right tabular-nums">{c.propostas_abertas ? c.propostas_abertas : <span className="text-muted-foreground">—</span>}</td>
+                        <td className="px-3 py-3 text-small">
+                          <span className="block text-foreground">{ultimoContato(c.ultimo_contato, hoje)}</span>
+                          {c.retorno_atrasado && <span className="block text-caption font-medium text-amber-700 dark:text-amber-300">Retorno atrasado</span>}
+                        </td>
+                        <td className="px-3 py-3"><Marcador tom={sit.tom}>{sit.rotulo}</Marcador></td>
                       </tr>
                     );
                   })}
@@ -296,62 +136,22 @@ export default async function ClientesPage({ searchParams }: { searchParams: Sea
             </div>
           )}
 
-          <div className={`grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 ${modo === "tabela" ? "md:hidden" : ""}`}>
-            {clientes.map((c, i) => {
-              const m = metricas.get(c.id)!;
-              return (
-                <Link key={c.id} href={`/clientes/${c.id}`} className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 transition-shadow hover:shadow-md">
-                  <div className="flex items-start gap-3">
-                    <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${avatarCores[i % avatarCores.length]} text-[12px] font-bold text-white`}>{getInitials(c.razao_social)}</div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[14px] font-bold text-foreground">{c.razao_social}</p>
-                      {c.nome_fantasia && c.nome_fantasia !== c.razao_social && <p className="truncate text-[11px] text-muted-foreground">{c.nome_fantasia}</p>}
-                      <p className="font-mono text-[11px] text-muted-foreground">{c.cnpj ? formatCNPJ(c.cnpj) : "Sem CNPJ/CPF"}</p>
-                    </div>
-                    <StatusClienteBadge status={c.status} />
-                  </div>
-                  <p className="flex items-center gap-1 text-[12px] text-muted-foreground"><MapPin className="h-3 w-3 shrink-0" />{[c.cidade, c.estado, c.pais && c.pais !== "Brasil" ? c.pais : null].filter(Boolean).join(" · ") || "Local não informado"}</p>
-                  <div className="flex flex-wrap items-center gap-1.5"><SegmentoBadge segmento={c.segmento} /><ClassBadge porte={c.porte} /></div>
-                  <div className="grid grid-cols-4 gap-2 border-t border-border pt-3 text-center">
-                    {[["Propostas", m.total], ["Abertas", m.abertas], ["Ganhas", m.ganhas], ["Perdidas", m.perdidas]].map(([rot, val]) => (
-                      <div key={rot as string}><p className="text-[15px] font-bold text-foreground">{val}</p><p className="text-[10px] text-muted-foreground">{rot}</p></div>
-                    ))}
-                  </div>
-                  <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-                    <span className="font-mono font-semibold text-foreground">{formatCurrency(m.valorApresentado)}{m.valorApresentadoUsd > 0 ? ` + ${formatCurrency(m.valorApresentadoUsd, "USD")}` : ""}</span>
-                    <span>{m.ultimaMov ? `Mov.: ${formatDate(m.ultimaMov)}` : "Sem movimentação"}</span>
-                  </div>
-                  {m.complementares > 0 && <p className="text-[10px] font-semibold text-purple-700">{m.complementares} proposta{m.complementares > 1 ? "s complementares" : " complementar"} inclusa{m.complementares > 1 ? "s" : ""} no valor</p>}
-                  <AlertasCliente alertas={m.alertas} />
-                </Link>
-              );
-            })}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <TamanhoPagina filtros={filtros} />
+            {paginas > 1 && (
+              <nav aria-label="Páginas" className="flex items-center gap-2 text-small text-muted-foreground">
+                {resposta.pagina > 1
+                  ? <Link href={linkPagina(resposta.pagina - 1)} scroll={false} className={botaoSecundario} aria-label="Página anterior"><ChevronLeft className="h-4 w-4" aria-hidden /></Link>
+                  : <span className={`${botaoSecundario} opacity-40`} aria-hidden><ChevronLeft className="h-4 w-4" /></span>}
+                <span>Página {resposta.pagina} de {paginas}</span>
+                {resposta.pagina < paginas
+                  ? <Link href={linkPagina(resposta.pagina + 1)} scroll={false} className={botaoSecundario} aria-label="Próxima página"><ChevronRight className="h-4 w-4" aria-hidden /></Link>
+                  : <span className={`${botaoSecundario} opacity-40`} aria-hidden><ChevronRight className="h-4 w-4" /></span>}
+              </nav>
+            )}
           </div>
-
-          {totalPaginas > 1 && (
-            <nav className="flex items-center justify-between gap-2" aria-label="Paginação">
-              {pagina > 1 ? <Link href={href({ pagina: String(pagina - 1) })} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-[12px] font-medium"><ChevronLeft className="h-4 w-4" />Anterior</Link> : <span />}
-              <span className="text-[12px] text-muted-foreground">Página {pagina} de {totalPaginas}</span>
-              {pagina < totalPaginas ? <Link href={href({ pagina: String(pagina + 1) })} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-[12px] font-medium">Próxima<ChevronRight className="h-4 w-4" /></Link> : <span />}
-            </nav>
-          )}
         </>
       )}
-    </div>
-  );
-}
-
-function AlertasCliente({ alertas }: { alertas: Metricas["alertas"] }) {
-  const itens = [
-    { qtd: alertas.atrasado, texto: "follow-up atrasado", cls: "border-red-200 bg-red-50 text-red-700", Icone: CalendarClock },
-    { qtd: alertas.semAcao, texto: "sem próxima ação", cls: "border-amber-200 bg-amber-50 text-amber-700", Icone: AlertTriangle },
-    { qtd: alertas.parado, texto: "sem movimentação", cls: "border-orange-200 bg-orange-50 text-orange-700", Icone: AlertTriangle },
-    { qtd: alertas.vencendo, texto: "validade próxima", cls: "border-yellow-300 bg-yellow-50 text-yellow-800", Icone: CalendarClock },
-  ].filter((i) => i.qtd > 0);
-  if (!itens.length) return <span className="text-[11px] text-muted-foreground">Sem alertas</span>;
-  return (
-    <div className="flex flex-wrap gap-1">
-      {itens.map((i) => <span key={i.texto} className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${i.cls}`}><i.Icone className="h-3 w-3" />{i.qtd} {i.texto}</span>)}
     </div>
   );
 }

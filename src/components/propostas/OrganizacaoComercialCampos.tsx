@@ -1,6 +1,7 @@
 "use client";
 
 import type { Mercado, Papel } from "@/lib/propostas/crm";
+import { aplicarMaiusculas, valorMaiusculo } from "@/components/ui/maiusculas";
 
 export interface OrganizacaoComercialValor {
   mercado: Mercado;
@@ -62,7 +63,7 @@ export function OrganizacaoComercialCampos({
       {valor.mercado === "exportacao" ? (
         <label className="flex flex-col gap-1">
           <span className={rotulo}>País de destino *</span>
-          <input value={valor.pais_destino} onChange={(e) => set({ pais_destino: e.target.value })} placeholder="Ex.: Argentina" className={campo} />
+          <input value={valor.pais_destino} onChange={(e) => set({ pais_destino: valorMaiusculo(e) })} onCompositionEnd={(e) => set({ pais_destino: aplicarMaiusculas(e.currentTarget) })} autoCapitalize="characters" placeholder="EX.: ARGENTINA" className={campo} />
         </label>
       ) : <div className="max-sm:hidden" />}
       <label className="flex flex-col gap-1">

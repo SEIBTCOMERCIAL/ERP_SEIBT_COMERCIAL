@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { z } from "zod";
+import { maiusculasNosCampos } from "@/lib/texto/maiusculas";
 
 const clienteSchema = z.object({
   razao_social:     z.string().min(2, "Razão social obrigatória"),
@@ -67,7 +68,8 @@ export async function criarCliente(
     return { errors: parsed.error.flatten().fieldErrors };
   }
 
-  const d = parsed.data;
+  // Textos de negócio sempre em MAIÚSCULAS (e-mail, telefone e CNPJ ficam como digitados).
+  const d = maiusculasNosCampos(parsed.data, ["razao_social", "nome_fantasia", "pais", "estado", "cidade", "endereco", "contato_nome", "contato_cargo"]);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sb = supabase as any;
