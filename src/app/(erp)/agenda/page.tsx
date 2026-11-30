@@ -27,9 +27,11 @@ export default async function AgendaPage({ searchParams }: { searchParams: { m?:
 
   // Compromissos = a próxima ação vigente de cada proposta aberta (mesma regra do funil): um acompanhamento
   // mais novo substitui o anterior. Congeladas usam a retomada prevista. Cada pessoa só vê o que já pode ver.
+  const buscarAbertas = (campos: string) => buscarTodos((de, ate) => supabase.from("propostas").select(campos)
+    .is("deleted_at", null).in("status", Array.from(STATUS_ABERTOS)).order("id").range(de, ate));
   const [abertas, { data: calendario }, { data: parada7 }, { data: parada15 }] = await Promise.all([
-    buscarTodos((de, ate) => supabase.from("propostas").select("id, numero_completo, cliente_id, status, retomada_prevista")
-      .is("deleted_at", null).in("status", Array.from(STATUS_ABERTOS)).order("id").range(de, ate)),
+    // Sem o campo de retomada (arquivo 022), a Agenda segue funcionando sem as retomadas das congeladas.
+    buscarAbertas("id, numero_completo, cliente_id, status, retomada_prevista").catch(() => buscarAbertas("id, numero_completo, cliente_id, status")),
     supabase.from("followups").select("proxima_acao_data").gte("proxima_acao_data", inicioMes).lte("proxima_acao_data", fimMes),
     supabase.from("propostas").select("id, numero_completo, atualizado_em, cliente_id").is("deleted_at", null)
       .not("status", "in", '("vendida","perdida","desistencia")').lt("atualizado_em", seteDiasAtras).gte("atualizado_em", quinzeDiasAtras).order("atualizado_em").limit(10),
