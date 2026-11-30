@@ -74,8 +74,8 @@ Lucas peça.
   descartados em documentos mais novos, e nunca ninguém voltou para atualizar os
   documentos antigos. Não presuma que a documentação bate com o código: **em caso
   de dúvida, o código e o banco de dados reais mandam**, não o documento.
-- Geração de PDF já foi tentada e cancelada uma vez (ver `src/app/actions/pdf.ts`
-  — tem uma função que só retorna erro, de propósito). A exportação que funciona
+- Geração de PDF já foi tentada e cancelada uma vez (restava `src/app/actions/pdf.ts`,
+  uma função que só retornava erro de propósito; removida em 30/11/2026). A exportação que funciona
   hoje é em `.docx`, não PDF. Isso não é um bug: foi uma decisão consciente na
   época. Estamos retomando o PDF agora, mas para um objetivo mais simples
   (catálogo de preço), não para o objetivo antigo (proposta de cliente completa).
