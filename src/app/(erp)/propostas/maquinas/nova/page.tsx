@@ -1,4 +1,5 @@
 import { conectarBanco } from "@/lib/supabase/server";
+import { clientesRecentes } from "@/lib/clientes/carteira";
 import { buscarTodos } from "@/lib/supabase/buscar-todos";
 import { carregarPropostasPrincipais, carregarRepresentantes } from "@/lib/propostas/crm-servidor";
 import { carregarJogosParaCotacao } from "@/lib/propostas/jogos-servidor";
@@ -10,13 +11,9 @@ export const dynamic = "force-dynamic";
 export default async function NovaPropMaquinaPage() {
   const supabase = conectarBanco();
 
-  const [{ data: rawClientes }, rawProdutos] = await Promise.all([
-    supabase
-      .from("clientes")
-      .select("id, razao_social, nome_fantasia, cidade, estado")
-      .is("deleted_at", null)
-      .neq("status", "inativo")
-      .order("razao_social"),
+  const { data: { user } } = await supabase.auth.getUser();
+  const [recentes, rawProdutos] = await Promise.all([
+    user ? clientesRecentes(supabase, user.id) : Promise.resolve([]),
 
     buscarTodos((de, ate) => supabase
       .from("produtos")
@@ -55,17 +52,10 @@ export default async function NovaPropMaquinaPage() {
   const maquinas = allProdutos.filter((p) => p.categoria === "maquina" && (p as any).status !== "descontinuado");
   const pecas = allProdutos.filter((p) => p.categoria !== "maquina");
 
-  const clientes = (rawClientes ?? []) as Array<{
-    id: string;
-    razao_social: string | null;
-    nome_fantasia: string | null;
-    cidade: string | null;
-    estado: string | null;
-  }>;
 
   const propostasPrincipais = await carregarPropostasPrincipais(supabase);
   const representantes = await carregarRepresentantes(supabase);
   const { jogos: jogosNavalha, disponivel: jogosDisponivel } = await carregarJogosParaCotacao(supabase);
 
-  return <NovaPropMaquinaForm clientes={clientes} maquinas={maquinas} pecas={pecas} propostasPrincipais={propostasPrincipais} representantes={representantes} jogosNavalha={jogosNavalha} jogosDisponivel={jogosDisponivel} />;
+  return <NovaPropMaquinaForm recentes={recentes} maquinas={maquinas} pecas={pecas} propostasPrincipais={propostasPrincipais} representantes={representantes} jogosNavalha={jogosNavalha} jogosDisponivel={jogosDisponivel} />;
 }

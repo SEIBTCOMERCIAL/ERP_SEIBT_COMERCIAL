@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { SeletorCliente } from "@/components/clientes/SeletorCliente";
+import type { ClienteOpcao } from "@/app/actions/clientes-busca";
 
 // ── Tipos ────────────────────────────────────────────────────────────────────
 
@@ -109,22 +111,22 @@ function SectionHeader({
 // ── Componente principal ──────────────────────────────────────────────────────
 
 interface Props {
-  clientes: Array<{ id: string; razao_social: string }>;
+  recentes: ClienteOpcao[];
+  clienteInicial: ClienteOpcao | null;
   vendedores: Array<{ id: string; nome: string }>;
   representantes: Array<{ id: string; nome: string }>;
   etapas: Array<{ id: string; nome: string; cor: string }>;
-  clientePreSelecionado?: string | null;
   usuarioId: string;
   propostasPrincipais: Array<{ id: string; numero_completo: string; cliente_id: string | null; cliente_nome: string }>;
 }
 
 export function NovaPropostaForm({
-  clientes, vendedores, representantes, etapas, clientePreSelecionado, usuarioId, propostasPrincipais,
+  recentes, clienteInicial, vendedores, representantes, etapas, usuarioId, propostasPrincipais,
 }: Props) {
   const [state, action] = useFormState<PropostaFormState, FormData>(criarProposta, {});
   const [mercado, setMercado] = useState<"nacional" | "exportacao">("nacional");
   const [papel, setPapel] = useState<"principal" | "complementar">("principal");
-  const [clienteId, setClienteId] = useState(clientePreSelecionado ?? "");
+  const [clienteId, setClienteId] = useState(clienteInicial?.id ?? "");
 
   return (
     <div className="flex flex-col flex-1 min-h-0">
@@ -237,16 +239,9 @@ export function NovaPropostaForm({
             />
             <div className="px-5 py-4 flex flex-col gap-4">
               <div className="flex flex-col gap-1.5">
-                <Label className="text-caption font-semibold text-foreground">Cliente cadastrado</Label>
-                <select
-                  name="cliente_id"
-                  value={clienteId}
-                  onChange={(event) => setClienteId(event.target.value)}
-                  className="h-9 w-full rounded-lg border-[1.5px] border-border bg-card px-3 text-small text-foreground outline-none focus:border-seibt-blue transition-colors"
-                >
-                  <option value="">— Sem cliente vinculado —</option>
-                  {clientes.map((c) => <option key={c.id} value={c.id}>{c.razao_social}</option>)}
-                </select>
+                <Label className="text-caption font-semibold text-foreground">Cliente cadastrado <span className="font-normal text-muted-foreground">(opcional)</span></Label>
+                <input type="hidden" name="cliente_id" value={clienteId} />
+                <SeletorCliente recentes={recentes} inicial={clienteInicial} aoSelecionar={(c) => setClienteId(c?.id ?? "")} />
               </div>
               <div className="grid grid-cols-3 gap-3">
                 <div className="flex flex-col gap-1.5">

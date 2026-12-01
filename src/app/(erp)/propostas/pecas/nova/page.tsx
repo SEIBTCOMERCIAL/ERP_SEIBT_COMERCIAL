@@ -1,4 +1,5 @@
 import { conectarBanco } from "@/lib/supabase/server";
+import { clientesRecentes } from "@/lib/clientes/carteira";
 import { buscarTodos } from "@/lib/supabase/buscar-todos";
 import { carregarPropostasPrincipais, carregarRepresentantes } from "@/lib/propostas/crm-servidor";
 import { carregarJogosParaCotacao } from "@/lib/propostas/jogos-servidor";
@@ -9,18 +10,14 @@ export const dynamic = "force-dynamic";
 
 export default async function NovaPropostaPecasPage() {
   const supabase = conectarBanco();
+  const { data: { user } } = await supabase.auth.getUser();
 
   const [
-    { data: rawClientes },
+    recentes,
     rawProdutos,
     { data: taxaData },
   ] = await Promise.all([
-    supabase
-      .from("clientes")
-      .select("id, razao_social, nome_fantasia, cidade, estado")
-      .is("deleted_at", null)
-      .neq("status", "inativo")
-      .order("razao_social"),
+    user ? clientesRecentes(supabase, user.id) : Promise.resolve([]),
 
     buscarTodos((de, ate) => supabase
       .from("produtos")
@@ -70,13 +67,6 @@ export default async function NovaPropostaPecasPage() {
     }
   );
 
-  const clientes = (rawClientes ?? []) as Array<{
-    id: string;
-    razao_social: string | null;
-    nome_fantasia: string | null;
-    cidade: string | null;
-    estado: string | null;
-  }>;
 
   const propostasPrincipais = await carregarPropostasPrincipais(supabase);
   const representantes = await carregarRepresentantes(supabase);
@@ -88,7 +78,7 @@ export default async function NovaPropostaPecasPage() {
       representantes={representantes}
       jogosNavalha={jogosNavalha}
       jogosDisponivel={jogosDisponivel}
-      clientes={clientes}
+      recentes={recentes}
       produtos={produtos}
       taxaDolar={taxaDolar}
     />

@@ -74,32 +74,3 @@ export function Pilulas<T extends string>({ opcoes, valor, aoMudar }: { opcoes: 
   );
 }
 
-/** Escolha de cliente a partir da lista da página (mesma regra de antes: clientes não inativos). */
-export function EscolhaCliente<C extends { id: string; razao_social: string | null; nome_fantasia: string | null; cidade: string | null; estado: string | null }>({
-  clientes, selecionado, aoSelecionar, busca, aoBuscar,
-}: { clientes: C[]; selecionado: string; aoSelecionar: (id: string) => void; busca: string; aoBuscar: (t: string) => void }) {
-  const q = busca.trim().toLowerCase();
-  const filtrados = q ? clientes.filter((c) => [c.razao_social, c.nome_fantasia, c.cidade].some((v) => v?.toLowerCase().includes(q))) : clientes;
-  return (
-    <div className="flex flex-col gap-3">
-      <input value={busca} onChange={(e) => aoBuscar(e.target.value)} placeholder="Buscar por nome, fantasia ou cidade" aria-label="Buscar cliente" className={campoCls} />
-      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="listbox" aria-label="Clientes">
-        {filtrados.slice(0, 20).map((c) => {
-          const ativo = selecionado === c.id;
-          return (
-            <li key={c.id} role="option" aria-selected={ativo}>
-              <button type="button" onClick={() => aoSelecionar(c.id)}
-                className={`flex w-full flex-col items-start rounded-lg border px-3 py-2.5 text-left ${ativo ? "border-seibt-navy bg-seibt-blue-light dark:bg-[#2a3c52]" : "border-border bg-card hover:bg-muted"}`}>
-                <span className="flex w-full items-center justify-between gap-2 text-body font-medium text-foreground">{c.razao_social ?? c.nome_fantasia}{ativo && <Check className="h-4 w-4 shrink-0 text-seibt-blue" aria-hidden />}</span>
-                {c.nome_fantasia && c.razao_social && <span className="text-caption text-muted-foreground">{c.nome_fantasia}</span>}
-                <span className="text-caption text-muted-foreground">{[c.cidade, c.estado].filter(Boolean).join("/") || "—"}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      {filtrados.length === 0 && <p className="py-4 text-center text-small text-muted-foreground">Nenhum cliente encontrado.</p>}
-      {filtrados.length > 20 && <p className="text-caption text-muted-foreground">Mostrando 20 de {filtrados.length}. Refine a busca para achar os demais.</p>}
-    </div>
-  );
-}

@@ -11,7 +11,9 @@ import { createClient } from "@/lib/supabase/client";
 import { precoComAjuste } from "@/lib/propostas/revisao";
 import { moverParaPosicao } from "@/lib/propostas/ordem";
 import { useArrastarLinhas } from "./useArrastarLinhas";
-import { BarraPassos, EscolhaCliente, TituloPasso } from "./assistente/ui";
+import { BarraPassos, TituloPasso } from "./assistente/ui";
+import { SeletorCliente } from "@/components/clientes/SeletorCliente";
+import type { ClienteOpcao } from "@/app/actions/clientes-busca";
 import { PassoMaquinaCliente } from "./pecas/PassoMaquinaCliente";
 import { PassoCatalogo } from "./pecas/PassoCatalogo";
 import { PassoRevisao } from "./pecas/PassoRevisao";
@@ -33,7 +35,7 @@ interface Props {
   representantes: Array<{ id: string; nome: string }>;
   jogosNavalha: Jogo[];
   jogosDisponivel: boolean;
-  clientes: ClienteSimples[];
+  recentes: ClienteOpcao[];
   produtos: ProdutoComDetalhes[];
   taxaDolar: number;
 }
@@ -51,11 +53,10 @@ function dataDaquiA(dias: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-export function NovaPropPecasForm({ clientes, produtos, taxaDolar, propostasPrincipais, representantes, jogosNavalha, jogosDisponivel }: Props) {
+export function NovaPropPecasForm({ recentes, produtos, taxaDolar, propostasPrincipais, representantes, jogosNavalha, jogosDisponivel }: Props) {
   const [organizacao, setOrganizacao] = useState<OrganizacaoComercialValor>(ORGANIZACAO_PADRAO);
   const [step, setStep] = useState<Step>(1);
   const [moeda, setMoeda] = useState<"BRL" | "USD">("BRL");
-  const [clienteSearch, setClienteSearch] = useState("");
   const [clienteSel, setClienteSel] = useState<ClienteSimples | null>(null);
   const [maquinas, setMaquinas] = useState<MaquinaCliente[]>([]);
   const [maquinaSel, setMaquinaSel] = useState<MaquinaCliente | null>(null);
@@ -250,8 +251,8 @@ export function NovaPropPecasForm({ clientes, produtos, taxaDolar, propostasPrin
           {step === 1 && (
             <div>
               <TituloPasso titulo="Cliente" texto="Busque o cliente para a proposta de peças." />
-              <EscolhaCliente clientes={clientes} selecionado={clienteSel?.id ?? ""} busca={clienteSearch} aoBuscar={setClienteSearch}
-                aoSelecionar={(id) => { const c = clientes.find((x) => x.id === id); if (c) selectCliente(c); }} />
+              <SeletorCliente recentes={recentes} inicial={clienteSel as ClienteOpcao | null}
+                aoSelecionar={(c) => { if (c) void selectCliente(c); else { setClienteSel(null); setMaquinas([]); } }} />
             </div>
           )}
           {step === 2 && clienteSel && (

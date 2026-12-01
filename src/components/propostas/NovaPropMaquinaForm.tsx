@@ -13,7 +13,9 @@ import type { ProdutoComDetalhes } from "@/types/database";
 import { Aviso } from "@/components/ui/aviso";
 import { useArrastarLinhas } from "./useArrastarLinhas";
 import { ORGANIZACAO_PADRAO, validarOrganizacao, type OrganizacaoComercialValor } from "./OrganizacaoComercialCampos";
-import { BarraPassos, EscolhaCliente, TituloPasso } from "./assistente/ui";
+import { BarraPassos, TituloPasso } from "./assistente/ui";
+import { SeletorCliente } from "@/components/clientes/SeletorCliente";
+import type { ClienteOpcao } from "@/app/actions/clientes-busca";
 import { CHECKLIST_CAMPOS, CHECKLIST_INICIAL, CONDICAO_PADRAO, PASSOS_MAQUINA, PRAZO_PADRAO, precoPainel, temPainel, tipoPainelDe, type MaquinaEscolhida, type OpcaoPainel } from "./maquina/regras";
 import { PassoChecklist } from "./maquina/PassoChecklist";
 import { PassoEquipamentos } from "./maquina/PassoEquipamentos";
@@ -21,26 +23,18 @@ import { PassoPecas } from "./maquina/PassoPecas";
 import { PassoCondicoes } from "./maquina/PassoCondicoes";
 import { ResumoLateral } from "./maquina/ResumoLateral";
 
-interface ClienteSimples {
-  id: string;
-  razao_social: string | null;
-  nome_fantasia: string | null;
-  cidade: string | null;
-  estado: string | null;
-}
-
 interface Props {
   /** Propostas abertas e principais (para vincular uma complementar). */
   propostasPrincipais: Array<{ id: string; numero_completo: string; cliente_id: string | null }>;
   representantes: Array<{ id: string; nome: string }>;
   jogosNavalha: Jogo[];
   jogosDisponivel: boolean;
-  clientes: ClienteSimples[];
+  recentes: ClienteOpcao[];
   maquinas: ProdutoComDetalhes[];
   pecas: ProdutoComDetalhes[];
 }
 
-export function NovaPropMaquinaForm({ clientes, maquinas, pecas, propostasPrincipais, representantes, jogosNavalha, jogosDisponivel }: Props) {
+export function NovaPropMaquinaForm({ recentes, maquinas, pecas, propostasPrincipais, representantes, jogosNavalha, jogosDisponivel }: Props) {
   const router = useRouter();
   const [organizacao, setOrganizacao] = useState<OrganizacaoComercialValor>(ORGANIZACAO_PADRAO);
   const [step, setStep] = useState(1);
@@ -48,8 +42,8 @@ export function NovaPropMaquinaForm({ clientes, maquinas, pecas, propostasPrinci
   const [error, setError] = useState<string | null>(null);
 
   // Passo 1 — cliente
-  const [clienteId, setClienteId] = useState("");
-  const [clienteSearch, setClienteSearch] = useState("");
+  const [clienteEscolhido, setClienteEscolhido] = useState<ClienteOpcao | null>(null);
+  const clienteId = clienteEscolhido?.id ?? "";
   // Passo 2 — checklist
   const [checklist, setChecklist] = useState<Record<string, string>>(CHECKLIST_INICIAL);
   // Passo 3 — equipamentos (vários), cada um com sua quantidade e seu painel
@@ -158,7 +152,6 @@ export function NovaPropMaquinaForm({ clientes, maquinas, pecas, propostasPrinci
     });
   };
 
-  const clienteEscolhido = clientes.find((c) => c.id === clienteId);
 
   return (
     <div className="flex min-w-0 flex-col">
@@ -170,7 +163,7 @@ export function NovaPropMaquinaForm({ clientes, maquinas, pecas, propostasPrinci
           {step === 1 && (
             <div>
               <TituloPasso titulo="Cliente" texto="Escolha o cliente para esta proposta de máquina." />
-              <EscolhaCliente clientes={clientes} selecionado={clienteId} aoSelecionar={setClienteId} busca={clienteSearch} aoBuscar={setClienteSearch} />
+              <SeletorCliente recentes={recentes} inicial={clienteEscolhido} aoSelecionar={setClienteEscolhido} />
             </div>
           )}
           {step === 2 && <PassoChecklist checklist={checklist} aoMudar={(campo, valor) => setChecklist((p) => ({ ...p, [campo]: valor }))} />}
