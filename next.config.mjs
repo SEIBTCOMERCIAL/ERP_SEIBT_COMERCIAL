@@ -8,6 +8,11 @@ const nextConfig = {
       "/api/docx/[propostaId]": ["./templates/**/*"],
     },
   },
+  // Leitor de PDF (importar ficha cadastral): no navegador não precisa do módulo de desenho do Node.
+  webpack: (config) => {
+    config.resolve.alias = { ...(config.resolve.alias ?? {}), canvas: false };
+    return config;
+  },
   images: {
     remotePatterns: [
       {

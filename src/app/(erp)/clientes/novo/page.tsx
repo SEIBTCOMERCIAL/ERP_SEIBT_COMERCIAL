@@ -25,21 +25,16 @@ export default async function NovoClientePage() {
   ]);
 
   return (
-    <div className="flex flex-col gap-0 h-full">
-      {/* Header */}
-      <div className="bg-card border-b border-border px-6 py-4 flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Link href="/clientes" className="text-[#2074B9] hover:underline">Clientes</Link>
-          <ChevronRight className="h-3.5 w-3.5" />
-          <span className="text-foreground font-medium">Novo cliente</span>
-        </div>
+    <div className="flex min-w-0 flex-col">
+      <div className="mx-auto w-full max-w-6xl px-4 pt-5 sm:px-6">
+        <nav aria-label="Caminho" className="flex items-center gap-1.5 text-small text-muted-foreground">
+          <Link href="/clientes" className="text-seibt-blue hover:underline">Clientes</Link>
+          <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+          <span className="text-foreground">Novo cliente</span>
+        </nav>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">Novo cliente</h1>
       </div>
-
-      {/* Formulário */}
-      <NovoClienteForm
-        vendedores={vendedores ?? []}
-        representantes={representantes ?? []}
-      />
+      <NovoClienteForm vendedores={vendedores ?? []} representantes={representantes ?? []} />
     </div>
   );
 }

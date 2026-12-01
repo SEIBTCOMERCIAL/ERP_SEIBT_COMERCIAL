@@ -5,34 +5,56 @@ import { redirect } from "next/navigation";
 import { createClient, conectarBanco } from "@/lib/supabase/server";
 import { z } from "zod";
 import { maiusculasNosCampos } from "@/lib/texto/maiusculas";
+import { mensagemDuplicidade, verificarDuplicidade } from "@/lib/clientes/duplicidade";
+import { enderecoEmUmaLinha } from "@/lib/clientes/importar-pdf";
+
+const texto = z.string().optional();
 
 const clienteSchema = z.object({
-  razao_social:     z.string().min(2, "Razão social obrigatória"),
-  nome_fantasia:    z.string().optional(),
-  cnpj:             z.string().optional(),
+  razao_social:     z.string().trim().min(2, "Razão social obrigatória"),
+  nome_fantasia:    texto,
+  cnpj:             texto,
+  inscricao_estadual: texto,
   segmento:         z.enum(["transformador", "reciclador", "industria", "outro"]),
   porte:            z.enum(["pequeno", "medio", "grande"]),
   status:           z.enum(["prospect", "ativo", "inativo"]),
   pais:             z.string().default("Brasil"),
-  estado:           z.string().optional(),
-  cidade:           z.string().optional(),
-  endereco:         z.string().optional(),
+  estado:           texto,
+  cidade:           texto,
+  cep:              texto,
+  logradouro:       texto,
+  numero:           texto,
+  complemento:      texto,
+  bairro:           texto,
+  endereco:         texto,
+  telefones:        texto,
+  email:            z.string().trim().email("E-mail inválido").optional().or(z.literal("")),
+  site:             texto,
   responsavel_id:   z.string().uuid().optional().nullable(),
   representante_id: z.string().uuid().optional().nullable(),
   // Contato principal
-  contato_nome:     z.string().optional(),
-  contato_cargo:    z.string().optional(),
+  contato_nome:     texto,
+  contato_cargo:    texto,
   contato_tratamento: z.enum(["sr", "sra", "dr", "dra"]).optional().nullable(),
-  contato_telefone: z.string().optional(),
-  contato_email:    z.string().email().optional().or(z.literal("")),
-  contato_whatsapp: z.string().optional(),
+  contato_telefone: texto,
+  contato_email:    z.string().email("E-mail inválido").optional().or(z.literal("")),
+  contato_whatsapp: texto,
 });
 
 export type ClienteFormData = z.infer<typeof clienteSchema>;
 export type ClienteFormState = {
   errors?: Partial<Record<keyof ClienteFormData, string[]>>;
   message?: string;
+  /** Cliente já existente com o mesmo documento (só quando o usuário pode vê-lo). */
+  existente?: { id: string; nome: string };
+  /** Cliente criado (quando a tela ainda precisa guardar o PDF antes de abrir a ficha). */
+  criadoId?: string;
+  /** Algo foi salvo de forma parcial (ex.: banco sem os campos novos). */
+  aviso?: string;
 };
+
+const CAMPOS_NOVOS = ["inscricao_estadual", "cep", "logradouro", "numero", "complemento", "bairro", "telefones", "email", "site"] as const;
+const faltaColuna = (e: { code?: string; message?: string }) => e.code === "42703" || e.code === "PGRST204" || /column .* does not exist|schema cache/i.test(e.message ?? "");
 
 export async function criarCliente(
   _prevState: ClienteFormState,
@@ -42,25 +64,38 @@ export async function criarCliente(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { message: "Não autorizado" };
 
+  const ler = (c: string) => {
+    const v = formData.get(c);
+    return typeof v === "string" && v.trim() !== "" ? v.trim() : undefined;
+  };
   const raw = {
     razao_social:       formData.get("razao_social"),
-    nome_fantasia:      formData.get("nome_fantasia") || undefined,
-    cnpj:               formData.get("cnpj") || undefined,
+    nome_fantasia:      ler("nome_fantasia"),
+    cnpj:               ler("cnpj"),
+    inscricao_estadual: ler("inscricao_estadual"),
     segmento:           formData.get("segmento"),
     porte:              formData.get("porte"),
     status:             formData.get("status"),
-    pais:               formData.get("pais") || "Brasil",
-    estado:             formData.get("estado") || undefined,
-    cidade:             formData.get("cidade") || undefined,
-    endereco:           formData.get("endereco") || undefined,
-    responsavel_id:     formData.get("responsavel_id") || null,
-    representante_id:   formData.get("representante_id") || null,
-    contato_nome:       formData.get("contato_nome") || undefined,
-    contato_cargo:      formData.get("contato_cargo") || undefined,
-    contato_tratamento: formData.get("contato_tratamento") || null,
-    contato_telefone:   formData.get("contato_telefone") || undefined,
-    contato_email:      formData.get("contato_email") || undefined,
-    contato_whatsapp:   formData.get("contato_whatsapp") || undefined,
+    pais:               ler("pais") || "Brasil",
+    estado:             ler("estado"),
+    cidade:             ler("cidade"),
+    cep:                ler("cep"),
+    logradouro:         ler("logradouro"),
+    numero:             ler("numero"),
+    complemento:        ler("complemento"),
+    bairro:             ler("bairro"),
+    endereco:           ler("endereco"),
+    telefones:          ler("telefones"),
+    email:              ler("email"),
+    site:               ler("site"),
+    responsavel_id:     ler("responsavel_id") || null,
+    representante_id:   ler("representante_id") || null,
+    contato_nome:       ler("contato_nome"),
+    contato_cargo:      ler("contato_cargo"),
+    contato_tratamento: ler("contato_tratamento") || null,
+    contato_telefone:   ler("contato_telefone"),
+    contato_email:      ler("contato_email"),
+    contato_whatsapp:   ler("contato_whatsapp"),
   };
 
   const parsed = clienteSchema.safeParse(raw);
@@ -68,34 +103,48 @@ export async function criarCliente(
     return { errors: parsed.error.flatten().fieldErrors };
   }
 
-  // Textos de negócio sempre em MAIÚSCULAS (e-mail, telefone e CNPJ ficam como digitados).
-  const d = maiusculasNosCampos(parsed.data, ["razao_social", "nome_fantasia", "pais", "estado", "cidade", "endereco", "contato_nome", "contato_cargo"]);
+  // Textos de negócio sempre em MAIÚSCULAS (e-mail, site, telefones, CEP e documentos ficam como digitados).
+  const d = maiusculasNosCampos(parsed.data, ["razao_social", "nome_fantasia", "pais", "estado", "cidade", "logradouro", "numero", "complemento", "bairro", "endereco", "contato_nome", "contato_cargo"]);
+  const email = d.email ? d.email.toLowerCase() : undefined;
+  const site = d.site ? d.site.toLowerCase() : undefined;
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const sb = supabase as any;
+  const sb = conectarBanco();
 
-  const { data: cliente, error } = await sb
-    .from("clientes")
-    .insert({
-      razao_social:     d.razao_social,
-      nome_fantasia:    d.nome_fantasia || null,
-      cnpj:             d.cnpj || null,
-      segmento:         d.segmento,
-      porte:            d.porte,
-      status:           d.status,
-      pais:             d.pais,
-      estado:           d.estado || null,
-      cidade:           d.cidade || null,
-      endereco:         d.endereco || null,
-      responsavel_id:   d.responsavel_id || null,
-      representante_id: d.representante_id || null,
-      criado_por:       user.id,
-    })
-    .select("id")
-    .single();
+  // Mesmo documento já cadastrado: não cria duplicata nem revela clientes de outras carteiras.
+  const dup = await verificarDuplicidade(sb, d.cnpj);
+  if (dup.situacao === "existe") return { message: mensagemDuplicidade(dup) ?? undefined, existente: dup.cliente };
+  if (dup.situacao === "existe_sem_acesso") return { message: mensagemDuplicidade(dup) ?? undefined };
 
-  if (error) {
-    if (error.code === "23505") {
+  const endereco = enderecoEmUmaLinha(d) || d.endereco || null;
+  const base = {
+    razao_social:     d.razao_social,
+    nome_fantasia:    d.nome_fantasia || null,
+    cnpj:             d.cnpj || null,
+    segmento:         d.segmento,
+    porte:            d.porte,
+    status:           d.status,
+    pais:             d.pais,
+    estado:           d.estado || null,
+    cidade:           d.cidade || null,
+    endereco,
+    responsavel_id:   d.responsavel_id || null,
+    representante_id: d.representante_id || null,
+    criado_por:       user.id,
+  };
+  const novos = { inscricao_estadual: d.inscricao_estadual || null, cep: d.cep || null, logradouro: d.logradouro || null, numero: d.numero || null,
+    complemento: d.complemento || null, bairro: d.bairro || null, telefones: d.telefones || null, email: email || null, site: site || null };
+
+  let aviso: string | undefined;
+  let { data: cliente, error } = await sb.from("clientes").insert({ ...base, ...novos }).select("id").single();
+  if (error && faltaColuna(error)) {
+    // Banco sem o arquivo 037: grava o essencial e avisa o que ficou de fora (CEP vai junto do endereço).
+    const perdidos = CAMPOS_NOVOS.filter((c) => novos[c] && !["logradouro", "numero", "complemento", "bairro"].includes(c));
+    ({ data: cliente, error } = await sb.from("clientes").insert({ ...base, endereco: [endereco, novos.cep ? `CEP ${novos.cep}` : null].filter(Boolean).join(" - ") || null }).select("id").single());
+    if (!error && perdidos.length) aviso = `Cliente salvo, mas ${perdidos.length === 1 ? "um campo não foi guardado" : "alguns campos não foram guardados"} (inscrição estadual, telefones, e-mail ou site) porque o banco de dados ainda não foi atualizado (arquivo 037).`;
+  }
+
+  if (error || !cliente) {
+    if (error?.code === "23505") {
       return { message: "Já existe um cliente com este CNPJ." };
     }
     return { message: "Erro ao salvar cliente. Tente novamente." };
@@ -116,6 +165,9 @@ export async function criarCliente(
   }
 
   revalidatePath("/clientes");
+  // A tela ainda vai guardar o PDF da ficha: devolve o cliente criado em vez de abrir a ficha.
+  if (formData.get("retornar_id") === "1") return { criadoId: cliente.id as string, aviso };
+  if (aviso) return { criadoId: cliente.id as string, aviso };
   redirect(`/clientes/${cliente.id}`);
 }
 

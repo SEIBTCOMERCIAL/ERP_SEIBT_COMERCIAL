@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button";
 import { STATUS_ABERTOS, calcularIndicadores, mercadoDe } from "@/lib/propostas/crm";
 import { carregarMotivos } from "@/lib/propostas/crm-servidor";
 import { gerarLinksAnexos } from "@/lib/propostas/anexos-servidor";
+import { gerarLinksDocumentosCliente } from "@/lib/clientes/documentos-servidor";
+import { EnviarFichaCliente } from "@/components/clientes/EnviarFichaCliente";
 import { hojeISO } from "@/lib/propostas/alertas";
 import { paraMaiusculas } from "@/lib/texto/maiusculas";
 import type { Cliente, ContatoCliente, MaquinaCliente } from "@/types/database";
@@ -68,11 +70,15 @@ export default async function DetalheClientePage({ params, searchParams }: { par
   const supabase = conectarBanco();
   const aba = ABAS.some((a) => a.id === searchParams.aba) ? searchParams.aba! : "visao";
 
-  const { data: cliente } = await supabase
-    .from("clientes")
-    .select("id, razao_social, nome_fantasia, cnpj, segmento, porte, status, pais, estado, cidade, endereco, responsavel_id, representante_id, criado_em, atualizado_em")
-    .eq("id", params.id).is("deleted_at", null).maybeSingle() as { data: Cliente | null };
+  const CAMPOS_CLIENTE = "id, razao_social, nome_fantasia, cnpj, segmento, porte, status, pais, estado, cidade, endereco, responsavel_id, representante_id, criado_em, atualizado_em";
+  const buscarCliente = (campos: string) => supabase.from("clientes").select(campos).eq("id", params.id).is("deleted_at", null).maybeSingle();
+  let resCliente = await buscarCliente(`${CAMPOS_CLIENTE}, inscricao_estadual, cep, logradouro, numero, complemento, bairro, telefones, email, site`);
+  if (resCliente.error) resCliente = await buscarCliente(CAMPOS_CLIENTE); // banco sem o arquivo 037
+  const cliente = resCliente.data as (Cliente & Partial<Record<"inscricao_estadual" | "cep" | "logradouro" | "numero" | "complemento" | "bairro" | "telefones" | "email" | "site", string | null>>) | null;
   if (!cliente) notFound();
+  const docsR = await supabase.from("cliente_documentos").select("id, nome, tamanho_bytes, storage_path, enviado_por, criado_em").eq("cliente_id", params.id).order("criado_em", { ascending: false }).limit(50);
+  const documentos = (docsR.error ? [] : docsR.data ?? []) as Array<{ id: string; nome: string; tamanho_bytes: number; storage_path: string; enviado_por: string | null; criado_em: string }>;
+  const linksDocs = await gerarLinksDocumentosCliente(documentos.map((d) => d.storage_path));
 
   const consultaPropostas = (campos: string) =>
     supabase.from("propostas").select(campos).eq("cliente_id", params.id).is("deleted_at", null).order("criado_em", { ascending: false });
@@ -114,7 +120,7 @@ export default async function DetalheClientePage({ params, searchParams }: { par
   const anexosRaw = (anexosR.error ? [] : anexosR.data ?? []) as Array<{ id: string; proposta_id: string; categoria: string; nome: string; tamanho_bytes: number | null; storage_path: string; enviado_por: string | null; criado_em: string }>;
   const links = await gerarLinksAnexos(anexosRaw.map((a) => a.storage_path));
 
-  const idsUsuarios = Array.from(new Set([...followups.map((f) => f.usuario_id), ...anexosRaw.map((a) => a.enviado_por)].filter((v): v is string => Boolean(v))));
+  const idsUsuarios = Array.from(new Set([...followups.map((f) => f.usuario_id), ...anexosRaw.map((a) => a.enviado_por), ...documentos.map((d) => d.enviado_por)].filter((v): v is string => Boolean(v))));
   const { data: nomesRaw } = idsUsuarios.length ? await supabase.from("usuarios").select("id, nome").in("id", idsUsuarios) : { data: [] };
   const nomes = new Map(((nomesRaw ?? []) as Array<{ id: string; nome: string }>).map((u) => [u.id, u.nome]));
 
@@ -236,7 +242,10 @@ export default async function DetalheClientePage({ params, searchParams }: { par
                     ["Razão social", cliente.razao_social], ["Nome fantasia", cliente.nome_fantasia ?? "—"],
                     ["CNPJ / CPF", cliente.cnpj ? formatCNPJ(cliente.cnpj) : "—"], ["Segmento", cliente.segmento],
                     ["Porte", cliente.porte], ["País", cliente.pais ?? "Brasil"], ["Estado", cliente.estado ?? "—"],
-                    ["Cidade", cliente.cidade ?? "—"], ["Endereço", cliente.endereco ?? "—"], ["Cadastrado em", formatDate(cliente.criado_em)],
+                    ["Cidade", cliente.cidade ?? "—"], ["Endereço", cliente.endereco ?? "—"],
+                    ...(cliente.cep ? [["CEP", cliente.cep]] : []), ...(cliente.inscricao_estadual ? [["Inscrição estadual", cliente.inscricao_estadual]] : []),
+                    ...(cliente.telefones ? [["Telefones", cliente.telefones]] : []),
+                    ["Cadastrado em", formatDate(cliente.criado_em)],
                   ] as [string, string][]).map(([label, value]) => (
                     <div key={label} className="flex min-w-0 flex-col gap-1">
                       <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
@@ -244,6 +253,12 @@ export default async function DetalheClientePage({ params, searchParams }: { par
                     </div>
                   ))}
                 </div>
+                {(cliente.email || cliente.site) && (
+                  <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    {cliente.email && <div className="flex min-w-0 flex-col gap-1"><p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">E-mail</p><a href={`mailto:${cliente.email}`} className="break-all text-[13px] font-medium text-[#2074B9] hover:underline">{cliente.email}</a></div>}
+                    {cliente.site && <div className="flex min-w-0 flex-col gap-1"><p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Site</p><a href={/^https?:\/\//i.test(cliente.site) ? cliente.site : `https://${cliente.site}`} target="_blank" rel="noopener noreferrer nofollow" className="break-all text-[13px] font-medium text-[#2074B9] hover:underline">{cliente.site}</a></div>}
+                  </div>
+                )}
                 </div>
               </details>
               <Bloco titulo="Contatos" contador={contatosList.length}>
@@ -361,6 +376,28 @@ export default async function DetalheClientePage({ params, searchParams }: { par
         )}
 
         {aba === "anexos" && (
+          <>
+          <Bloco titulo="Documentos do cliente" contador={documentos.length} acao={docsR.error ? undefined : <EnviarFichaCliente clienteId={cliente.id} />}>
+            {docsR.error ? <Vazio texto="Os documentos do cliente ficam disponíveis depois da atualização do banco de dados (arquivo 037)." /> : !documentos.length ? <Vazio texto="Nenhuma ficha cadastral guardada" /> : (
+              <ul className="flex flex-col divide-y divide-border">
+                {documentos.map((d) => (
+                  <li key={d.id} className="flex flex-wrap items-center gap-3 py-2.5 first:pt-0">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><FileText className="h-4 w-4" /></span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13px] font-medium text-foreground">{d.nome}</p>
+                      <p className="text-[11px] text-muted-foreground">Ficha cadastral · {(d.tamanho_bytes / 1024 / 1024).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB · {formatDateTime(d.criado_em)}{d.enviado_por && nomes.get(d.enviado_por) ? ` · ${nomes.get(d.enviado_por)}` : ""}</p>
+                    </div>
+                    {linksDocs[d.storage_path] && (
+                      <div className="flex gap-2">
+                        <a href={linksDocs[d.storage_path]} target="_blank" rel="noopener noreferrer" className="flex h-8 items-center gap-1 rounded-lg border border-border px-2.5 text-[12px] font-medium hover:border-[#2074B9]">Abrir</a>
+                        <a href={`${linksDocs[d.storage_path]}&download=${encodeURIComponent(d.nome)}`} className="flex h-8 items-center gap-1 rounded-lg border border-border px-2.5 text-[12px] font-medium hover:border-[#2074B9]"><Download className="h-3.5 w-3.5" />Baixar</a>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Bloco>
           <Bloco titulo="Anexos das propostas" contador={anexosRaw.length}>
             {anexosR.error ? <Vazio texto="Os anexos ficam disponíveis depois da atualização do banco de dados (arquivo 024)." /> : !anexosRaw.length ? <Vazio texto="Nenhum arquivo anexado nas propostas deste cliente" /> : (
               <ul className="flex flex-col divide-y divide-border">
@@ -377,6 +414,7 @@ export default async function DetalheClientePage({ params, searchParams }: { par
               </ul>
             )}
           </Bloco>
+          </>
         )}
 
         {aba === "pedidos" && (
