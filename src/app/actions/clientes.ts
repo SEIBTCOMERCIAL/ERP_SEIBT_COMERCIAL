@@ -7,6 +7,7 @@ import { z } from "zod";
 import { maiusculasNosCampos } from "@/lib/texto/maiusculas";
 import { mensagemDuplicidade, verificarDuplicidade } from "@/lib/clientes/duplicidade";
 import { enderecoEmUmaLinha } from "@/lib/clientes/importar-pdf";
+import { registrarAuditoria } from "./auditoria";
 
 const texto = z.string().optional();
 
@@ -186,14 +187,38 @@ export async function atualizarStatusCliente(
   revalidatePath("/clientes");
 }
 
-export async function excluirCliente(clienteId: string) {
+/**
+ * Somente administrador. O cliente sai das listas, buscas e seletores, mas os dados ficam guardados no banco.
+ * Cliente com propostas não pode ser excluído (decisão de 01/12/2026): as propostas precisam ser resolvidas antes.
+ */
+export async function excluirCliente(clienteId: string): Promise<{ error?: string; success?: boolean }> {
   const supabase = conectarBanco();
-  const { error } = await supabase
-    .from("clientes")
-    .update({ deleted_at: new Date().toISOString() })
-    .eq("id", clienteId);
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "Não autorizado." };
+  const { data: eu } = await supabase.from("usuarios").select("perfil").eq("id", user.id).maybeSingle();
+  if (eu?.perfil !== "admin") return { error: "Somente o administrador pode excluir clientes." };
+  if (!/^[0-9a-f-]{36}$/i.test(clienteId)) return { error: "Cliente inválido." };
 
-  if (error) throw new Error(error.message);
+  const { data: cliente } = await supabase.from("clientes").select("id, razao_social, cnpj").eq("id", clienteId).is("deleted_at", null).maybeSingle();
+  if (!cliente) return { error: "Cliente não encontrado." };
+
+  const { data: propostas, count, error: errProp } = await supabase.from("propostas")
+    .select("numero_completo", { count: "exact" }).eq("cliente_id", clienteId).is("deleted_at", null).order("criado_em", { ascending: false }).limit(5);
+  if (errProp) return { error: "Não foi possível conferir as propostas do cliente. Nada foi excluído." };
+  if (count) {
+    const lista = (propostas ?? []).map((p: { numero_completo: string }) => p.numero_completo).join(", ");
+    return { error: `Este cliente tem ${count} ${count === 1 ? "proposta" : "propostas"} (${lista}${count > 5 ? "…" : ""}). Exclua ou transfira as propostas antes de excluir o cliente.` };
+  }
+
+  const { data: excluidos, error } = await supabase.from("clientes")
+    .update({ deleted_at: new Date().toISOString() }).eq("id", clienteId).is("deleted_at", null).select("id");
+  if (error) return { error: "Não foi possível excluir o cliente. Tente novamente." };
+  if (!excluidos?.length) return { error: "Não foi possível excluir o cliente (sem permissão ou já excluído)." };
+
+  await registrarAuditoria({
+    acao: "excluir_cliente", entidade: "clientes", entidade_id: clienteId,
+    entidade_referencia: [cliente.razao_social, cliente.cnpj].filter(Boolean).join(" · "),
+  });
   revalidatePath("/clientes");
-  redirect("/clientes");
+  return { success: true };
 }

@@ -81,6 +81,10 @@ Lucas peça.
   (catálogo de preço), não para o objetivo antigo (proposta de cliente completa).
 
 ## Comunicação (regra mais importante deste arquivo)
+- **Trabalhe em silêncio.** Não narre o que está fazendo, o passo a passo nem as
+  verificações (nada de "agora vou…", "estou conferindo…" entre uma ação e outra).
+  Faça o que foi pedido e, no final, envie só um **breve resumo**. Pare antes apenas
+  se precisar de uma decisão que só o Lucas pode tomar. (Pedido reforçado em 01/12/2026.)
 - **Nunca use termos técnicos de programação** ao falar com o Lucas (nomes de
   bibliotecas, "serverless", "RLS", "endpoint", etc.). Se precisar mencionar algo
   técnico, traduza para a consequência prática em uma frase simples.

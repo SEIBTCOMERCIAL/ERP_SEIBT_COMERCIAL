@@ -13,6 +13,7 @@ import { carregarMotivos } from "@/lib/propostas/crm-servidor";
 import { gerarLinksAnexos } from "@/lib/propostas/anexos-servidor";
 import { gerarLinksDocumentosCliente } from "@/lib/clientes/documentos-servidor";
 import { EnviarFichaCliente } from "@/components/clientes/EnviarFichaCliente";
+import { ExcluirClienteBtn } from "@/components/clientes/ExcluirClienteBtn";
 import { hojeISO } from "@/lib/propostas/alertas";
 import { paraMaiusculas } from "@/lib/texto/maiusculas";
 import type { Cliente, ContatoCliente, MaquinaCliente } from "@/types/database";
@@ -76,6 +77,9 @@ export default async function DetalheClientePage({ params, searchParams }: { par
   if (resCliente.error) resCliente = await buscarCliente(CAMPOS_CLIENTE); // banco sem o arquivo 037
   const cliente = resCliente.data as (Cliente & Partial<Record<"inscricao_estadual" | "cep" | "logradouro" | "numero" | "complemento" | "bairro" | "telefones" | "email" | "site", string | null>>) | null;
   if (!cliente) notFound();
+  const { data: { user: eu } } = await supabase.auth.getUser();
+  const { data: perfilEu } = eu ? await supabase.from("usuarios").select("perfil").eq("id", eu.id).maybeSingle() : { data: null };
+  const ehAdmin = perfilEu?.perfil === "admin";
   const docsR = await supabase.from("cliente_documentos").select("id, nome, tamanho_bytes, storage_path, enviado_por, criado_em").eq("cliente_id", params.id).order("criado_em", { ascending: false }).limit(50);
   const documentos = (docsR.error ? [] : docsR.data ?? []) as Array<{ id: string; nome: string; tamanho_bytes: number; storage_path: string; enviado_por: string | null; criado_em: string }>;
   const linksDocs = await gerarLinksDocumentosCliente(documentos.map((d) => d.storage_path));
@@ -185,6 +189,7 @@ export default async function DetalheClientePage({ params, searchParams }: { par
             <Button variant="outline" size="sm" className="h-9 gap-1.5 text-[12px]"><Plus className="h-3.5 w-3.5" />Nova proposta</Button>
           </Link>
           <Button variant="outline" size="sm" className="h-9 gap-1.5 text-[12px]"><Edit className="h-3.5 w-3.5" />Editar</Button>
+          {ehAdmin && <ExcluirClienteBtn clienteId={cliente.id} nome={cliente.nome_fantasia?.trim() || cliente.razao_social} propostas={propostas.length} />}
         </div>
       </header>
 
